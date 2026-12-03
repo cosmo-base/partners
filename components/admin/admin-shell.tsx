@@ -140,7 +140,7 @@ function LoginPanel({ message }: { message: string | null }) {
       .then(() => {
         const id = window.google?.accounts.id
         if (cancelled || !id || !buttonRef.current) return
-        id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (res) => login(res.credential), auto_select: true, use_fedcm_for_prompt: true })
+        id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (res) => void login(res.credential), auto_select: true, use_fedcm_for_prompt: true })
         id.renderButton(buttonRef.current, { theme: "filled_black", size: "large", text: "signin_with", shape: "pill", locale: "ja" })
         // 前にログインした端末なら、ボタンを押さなくても入れる
         id.prompt()

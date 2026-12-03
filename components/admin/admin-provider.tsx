@@ -1,8 +1,8 @@
 "use client"
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
-import { fetchAdminData, getGasUrl, postAction, type AdminAction } from "@/lib/admin/api"
-import { AuthError, clearToken, decodeToken, getToken, saveToken, type LoginUser } from "@/lib/admin/auth"
+import { fetchAdminData, getGasUrl, postAction, startSession, type AdminAction, type SessionResult } from "@/lib/admin/api"
+import { AuthError, clearToken, decodeToken, getToken, getUser, saveLogin, takeTicket, type LoginUser } from "@/lib/admin/auth"
 import { buildPartners, type AdminData, type Partner } from "@/lib/admin/model"
 
 type Ctx = {
@@ -14,8 +14,8 @@ type Ctx = {
   setConfigured: (v: boolean) => void
   /** ログイン中の人（未ログイン・期限切れなら null） */
   user: LoginUser | null
-  /** Google から受け取った ID トークンでログインする */
-  login: (token: string) => void
+  /** Google から受け取った ID トークンでログインする（GAS から7日もつセッションをもらう） */
+  login: (token: string) => Promise<void>
   logout: () => void
   reload: () => Promise<void>
   /** 書き込みを順に実行し、終わったら1回だけ再読み込みする。失敗時は例外を投げる */
@@ -26,6 +26,11 @@ type Ctx = {
 }
 
 const AdminContext = createContext<Ctx | null>(null)
+
+/** GAS が出したセッションを保存する */
+function acceptSession(r: SessionResult) {
+  saveLogin(r.session, { email: r.me.email, name: r.me.name, exp: Math.floor(Date.parse(r.expiresAt) / 1000) })
+}
 
 export function useAdmin() {
   const ctx = useContext(AdminContext)
@@ -59,7 +64,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     setConfigured(true)
     const token = getToken()
     if (!token) return signOut()
-    setUser(decodeToken(token))
+    setUser(getUser())
     setLoading(true)
     setError(null)
     try {
@@ -73,11 +78,28 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   }, [signOut])
 
   const login = useCallback(
-    (token: string) => {
-      saveToken(token)
-      void reload()
+    async (credential: string) => {
+      setLoading(true)
+      try {
+        const r = await startSession({ token: credential })
+        if (r) acceptSession(r)
+        else {
+          // 古い GAS：ID トークンをそのまま使う（約1時間）
+          const u = decodeToken(credential)
+          if (u) saveLogin(credential, u)
+        }
+        await reload()
+      } catch (e) {
+        if (e instanceof AuthError) {
+          signOut(e.message)
+          window.google?.accounts.id.disableAutoSelect()
+        } else {
+          setLoading(false)
+          setError(e instanceof Error ? e.message : String(e))
+        }
+      }
     },
-    [reload],
+    [reload, signOut],
   )
 
   const logout = useCallback(() => {
@@ -86,8 +108,17 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     window.google?.accounts.id.disableAutoSelect()
   }, [signOut])
 
+  // 開いたとき：ポータルからの引換券があれば、それでログインしてから読み込む（だめなら普通のログイン画面）
   useEffect(() => {
-    void reload()
+    const ticket = getGasUrl() ? takeTicket() : ""
+    if (!ticket) {
+      void reload()
+      return
+    }
+    startSession({ ticket })
+      .then((r) => r && acceptSession(r))
+      .catch(() => {})
+      .finally(() => void reload())
   }, [reload])
 
   useEffect(() => {
