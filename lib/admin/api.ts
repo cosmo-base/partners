@@ -73,6 +73,8 @@ export type AdminAction =
   | { action: "setCheck"; name: string; column: string; value: boolean }
   | { action: "postpone"; name: string }
   | { action: "addNote"; name: string; detail: string; kind?: string }
+  /** 「パートナー締結に関する確認」を Google ドキュメントにする（GAS v2.3 以降） → { url } */
+  | { action: "createConfirmDoc"; name: string; title: string; blocks: { heading: string; text: string }[] }
 
 export function postAction<T = unknown>(body: AdminAction): Promise<T> {
   return call<T>(body)
