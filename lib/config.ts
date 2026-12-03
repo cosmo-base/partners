@@ -33,9 +33,21 @@ export const SUPABASE = {
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9xb213dWhydnFvb3pmdWpndHNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4NDI0NjUsImV4cCI6MjA5MDQxODQ2NX0.ixgdZ-pVn_IB-PpR_yTzP40kVppBVWmuIFIUqC4rFjU",
 } as const
 
+/**
+ * /admin 用 GAS Web アプリの URL（デプロイして発行された /exec の URL）
+ * GAS のコードはリポジトリに置かず、別に管理する
+ * ※ 認証を付けるまでは、このURLを知っていれば管理シートを読み書きできるので取り扱いに注意
+ */
+export const ADMIN_GAS_URL = ""
+
+/** この画面が前提とする GAS のバージョン（GAS の Code.gs の VERSION とメジャーを合わせる） */
+export const ADMIN_GAS_VERSION = "1.0.0"
+
 export const LINKS = {
   partnerList: "https://cosmobase.fsif.jp/partners",
   inquiry: "https://cb-member.fsif.jp/CBMD/inquiry/",
+  joinForm: "https://cb-member.fsif.jp/partner/join/",
+  manageSheet: "https://docs.google.com/spreadsheets/d/1Nbq6rD_PfF1-KdIXqlq4wCVPA6SWITvDroO5eKe42Q4/edit",
 } as const
 
 // アップロードの上限（MB）

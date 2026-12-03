@@ -1,0 +1,90 @@
+"use client"
+
+import { useState, type ReactNode } from "react"
+import { Check, Copy } from "lucide-react"
+import { STAGES, type StageKey } from "@/lib/admin/model"
+import { cn } from "@/lib/utils"
+
+export function Panel({ title, aside, children, className }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cn("glass-card rounded-xl p-5", className)}>
+      {(title || aside) && (
+        <div className="flex items-center justify-between gap-3 mb-4">
+          {title && <h2 className="font-bold flex items-center gap-2">{title}</h2>}
+          {aside}
+        </div>
+      )}
+      {children}
+    </section>
+  )
+}
+
+const STAGE_STYLE: Record<StageKey, string> = {
+  sales: "bg-secondary text-muted-foreground",
+  intake: "bg-primary/15 text-primary",
+  review: "bg-primary/15 text-primary",
+  contract: "bg-primary/15 text-primary",
+  production: "bg-primary/15 text-primary",
+  proof: "bg-primary/15 text-primary",
+  publish: "bg-cream/15 text-cream",
+  done: "bg-ocean/30 text-star",
+  rejected: "bg-secondary text-muted-foreground",
+  declined: "bg-secondary text-muted-foreground",
+}
+
+export function StageBadge({ stage, className }: { stage: StageKey; className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center rounded px-2 py-0.5 text-xs font-bold whitespace-nowrap", STAGE_STYLE[stage], className)}>
+      {STAGES[stage].short}
+    </span>
+  )
+}
+
+export function Tag({ children, tone = "muted", className }: { children: ReactNode; tone?: "muted" | "sky" | "cream" | "danger"; className?: string }) {
+  const tones = {
+    muted: "bg-secondary text-muted-foreground",
+    sky: "bg-primary/15 text-primary",
+    cream: "bg-cream/15 text-cream",
+    danger: "bg-destructive/15 text-destructive",
+  }
+  return <span className={cn("inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap", tones[tone], className)}>{children}</span>
+}
+
+export function CopyButton({ text, label = "コピー" }: { text: string; label?: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        await navigator.clipboard.writeText(text)
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1500)
+      }}
+      className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs hover:bg-secondary transition-colors"
+    >
+      {copied ? <Check className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5" />}
+      {copied ? "コピーしました" : label}
+    </button>
+  )
+}
+
+export const inputClass =
+  "h-9 w-full rounded-md border border-input bg-secondary/50 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50"
+
+export function CheckRow({ checked, onChange, disabled, children, hint }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; children: ReactNode; hint?: ReactNode }) {
+  return (
+    <label className={cn("flex items-start gap-3 rounded-lg px-3 py-2.5 cursor-pointer hover:bg-secondary/50 transition-colors", disabled && "opacity-60 cursor-wait")}>
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 w-4 h-4 shrink-0 accent-[var(--sky-blue)]"
+      />
+      <span className="text-sm leading-snug flex-1">
+        <span className={cn(checked && "text-muted-foreground line-through decoration-muted-foreground/50")}>{children}</span>
+        {hint && <span className="block text-xs text-muted-foreground mt-0.5">{hint}</span>}
+      </span>
+    </label>
+  )
+}
