@@ -3,11 +3,9 @@
 
 import { formatJa } from "./model"
 
-/** 確認文書に載せるリンク */
+/** 確認文書に載せるリンク（Discord の招待リンクは団体ごとに違うので入力してもらう） */
 export const ANNOUNCE_LINKS = {
   partnerPage: "https://partners.cosmobase.fsif.jp/",
-  /** パートナー団体経由の Discord 招待リンク（紹介にも使ってよいもの） */
-  discordInvite: "https://discord.gg/qU8UuSfQ",
 } as const
 
 /** 確認文書の差出人 */
@@ -35,6 +33,8 @@ export type AnnounceInput = {
   fields: Record<string, string>
   signDate: string
   publishDate: string
+  /** この団体経由の Discord 招待リンク */
+  discordInvite: string
 }
 
 export type AnnounceSection = { id: string; heading: string; text: string; /** X の投稿など、文字数を気にするもの */ limit?: number }
@@ -72,7 +72,7 @@ function tidy(text: string) {
   return text.replace(/\n{3,}/g, "\n\n").trim()
 }
 
-export function buildAnnouncement({ name, fields, signDate, publishDate }: AnnounceInput): AnnounceSection[] {
+export function buildAnnouncement({ name, fields, signDate, publishDate, discordInvite }: AnnounceInput): AnnounceSection[] {
   const short = shortName(name)
   const tag = `#${short.normalize("NFKC").replace(/[\s・()（）「」]/g, "")}`
   const furigana = pick(fields, "ふりがな")
@@ -132,13 +132,13 @@ ${CB_PROFILE}`)
 以下パートナーシップ締結に関する事項
 締結日：${dateJa(signDate)}
 公表日：${dateJa(publishDate)}
-※公表日前日23:59時点で下記投稿文の確認が取れない場合は、公表日を1日ずつ延期します。
+※公表日前日18:00時点で下記投稿文の確認が取れない場合は、公表日を1日ずつ延期します。
 
 パートナー団体専用ページ
 ${ANNOUNCE_LINKS.partnerPage}
 
 パートナー団体経由の招待リンク
-${ANNOUNCE_LINKS.discordInvite}
+${discordInvite.trim() || "（招待リンク）"}
 こちらのリンクは Cosmo Base を紹介する際などにもご活用ください。
 
 また、パートナーシップ共有に先立ち下記投稿文のご確認をお願いいたします。
