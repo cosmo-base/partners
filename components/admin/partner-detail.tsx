@@ -13,6 +13,7 @@ import {
 import { additionalInfoMail, approvalMail, rejectionMail, reminderMail, type MailTemplate } from "@/lib/admin/templates"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
+import { PublishTools } from "./publish-panel"
 import { AnnouncementPanel } from "./announcement-panel"
 import { PartnerForms } from "./form-responses"
 import { CheckRow, CopyButton, Panel, StageBadge, Tag, inputClass } from "./ui"
@@ -50,6 +51,7 @@ function Detail({ p }: { p: Partner }) {
           <NextAction p={p} />
           <PartnerForms p={p} />
           <AnnouncementPanel p={p} />
+          <PublishTools p={p} />
           <PublishChecks p={p} />
           <Checklists p={p} />
           <Mails p={p} />

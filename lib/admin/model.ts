@@ -3,7 +3,7 @@
 export type Progress = Partial<Record<
   | "団体名" | "担当者" | "申請日" | "受付完了日" | "審査結果" | "審査日" | "審査_上長確認"
   | "締結連絡日" | "原稿送付日" | "原稿_上長確認" | "原稿承認日"
-  | "公表予定日" | "当初公表予定日" | "延期回数" | "チェック" | "メモ" | "確認文書" | "団体フォルダ" | "締結画像" | "締結画像②" | "Discord招待リンク" | "更新日時",
+  | "公表予定日" | "当初公表予定日" | "延期回数" | "チェック" | "メモ" | "確認文書" | "団体フォルダ" | "締結画像" | "締結画像②" | "Discord招待リンク" | "パートナー一覧" | "note記事" | "ロゴPNG" | "GitHub反映" | "更新日時",
   string | boolean
 >>
 
@@ -29,6 +29,23 @@ export type AdminData = {
   user?: string
   /** フォームの回答（GAS v2.2 以降） */
   forms?: Partial<Record<FormKey, FormSet>>
+  /** FSIF・CB HP のパートナー一覧（GAS v2.5 以降） */
+  partnerList?: PartnerListInfo
+  /** 画像をコミットできる GitHub の置き場所（GAS v2.5 以降）。ready：トークンが設定済み */
+  githubTargets?: GitHubTarget[]
+}
+
+export type GitHubTarget = { key: string; label: string; repo: string; path: string; ready: boolean }
+
+export type PartnerListInfo = {
+  configured: boolean
+  sheet?: string
+  headers: string[]
+  /** 掲載済みの団体 */
+  entries: { id: string; name: string }[]
+  /** 使われている category（候補に出す） */
+  categories: string[]
+  error?: string
 }
 
 /* ─────────── フォームの回答 ─────────── */
@@ -370,8 +387,8 @@ export const INTERNAL_CHECKS = ["画像作成", "投稿文作成&送付", "投�
 
 /** 公表当日の順番どおり */
 export const PUBLISH_STEPS: { columns: string[]; label: string; owner: string }[] = [
-  { columns: ["FSIF_HP"], label: "FSIF HP：ニュース公開・パートナー一覧に掲載", owner: "FSIF広報部" },
-  { columns: ["CB_HP", "CBパートナー"], label: "CB HP：ニュース公開・パートナー一覧に掲載", owner: "FSIF広報部" },
+  { columns: ["FSIF_HP"], label: "FSIF HP：ニュース公開（広報ツール）・パートナー一覧に掲載", owner: "FSIF広報部" },
+  { columns: ["CB_HP", "CBパートナー"], label: "CB HP：ニュース公開（広報ツール）・パートナー一覧・パートナーページの画像", owner: "FSIF広報部" },
   { columns: ["CB_note"], label: "CB noteに記事を公開", owner: "担当者" },
   { columns: ["CB_X", "CB_Instagram", "CB_Instagram_story"], label: "CBのX・Instagram（投稿・ストーリー）で告知", owner: "担当者" },
   { columns: ["FSIF_X", "FSIF_Instagram"], label: "FSIFのX・Instagramで告知", owner: "担当者" },
