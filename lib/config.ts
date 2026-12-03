@@ -33,9 +33,23 @@ export const SUPABASE = {
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9xb213dWhydnFvb3pmdWpndHNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4NDI0NjUsImV4cCI6MjA5MDQxODQ2NX0.ixgdZ-pVn_IB-PpR_yTzP40kVppBVWmuIFIUqC4rFjU",
 } as const
 
+/**
+ * /admin 用 GAS Web アプリの URL と、Google ログインの OAuth クライアント ID
+ * リポジトリには書かず、ビルド時に GitHub の Actions 変数（ADMIN_GAS_URL / GOOGLE_CLIENT_ID）から入れる
+ * ※ どちらも公開サイトの JS には含まれる。アクセスの制御は GAS 側のログイン検証で行う
+ * ※ GAS のコードはリポジトリに置かず、別に管理する
+ */
+export const ADMIN_GAS_URL = process.env.NEXT_PUBLIC_ADMIN_GAS_URL ?? ""
+export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? ""
+
+/** この画面が前提とする GAS のバージョン（GAS の Code.gs の VERSION とメジャーを合わせる） */
+export const ADMIN_GAS_VERSION = "2.0.0"
+
 export const LINKS = {
   partnerList: "https://cosmobase.fsif.jp/partners",
   inquiry: "https://cb-member.fsif.jp/CBMD/inquiry/",
+  joinForm: "https://cb-member.fsif.jp/partner/join/",
+  manageSheet: "https://docs.google.com/spreadsheets/d/1Nbq6rD_PfF1-KdIXqlq4wCVPA6SWITvDroO5eKe42Q4/edit",
 } as const
 
 // アップロードの上限（MB）

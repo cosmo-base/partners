@@ -4,3 +4,7 @@ tsconfig.tsbuildinfo
 out/
 .env*.local
 next-env.d.ts
+
+# GAS（Apps Script）のコードはリポジトリに置かない
+gas/
+*.gs
