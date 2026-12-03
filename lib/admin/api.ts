@@ -1,5 +1,5 @@
 import { ADMIN_GAS_URL } from "@/lib/config"
-import { AuthError, getToken } from "./auth"
+import { AuthError, credentialField, getToken } from "./auth"
 import type { AdminData } from "./model"
 
 const STORAGE_KEY = "cb-admin-gas-url"
@@ -24,15 +24,19 @@ export function saveGasUrl(url: string) {
 
 type Envelope<T> = { ok: true; data: T } | { ok: false; error: string; code?: string }
 
-/** GAS に POST する。ログイン用の ID トークンを必ず付ける */
+/** GAS に POST する。ログイン（セッション。古い GAS なら ID トークン）を必ず付ける */
 async function call<T>(body: object): Promise<T> {
-  const url = getGasUrl()
-  if (!url) throw new Error("GAS の URL が設定されていません")
   const token = getToken()
   if (!token) throw new AuthError("ログインしてください")
+  return send<T>({ ...body, ...credentialField(token) })
+}
+
+async function send<T>(body: object): Promise<T> {
+  const url = getGasUrl()
+  if (!url) throw new Error("GAS の URL が設定されていません")
   const res = await fetch(url, {
     method: "POST",
-    body: JSON.stringify({ ...body, token }),
+    body: JSON.stringify(body),
     // GAS は CORS プリフライトに応答しないため text/plain で送る
     headers: { "Content-Type": "text/plain" },
   })
@@ -40,6 +44,21 @@ async function call<T>(body: object): Promise<T> {
   const out = (await res.json()) as Envelope<T>
   if (!out.ok) throw out.code === "auth" ? new AuthError(out.error) : new Error(out.error)
   return out.data
+}
+
+export type SessionResult = { session: string; expiresAt: string; me: { email: string; name: string } }
+
+/**
+ * ログインを始める：Google の ID トークン（{ token }）かポータルの引換券（{ ticket }）を渡し、7日もつセッションをもらう。
+ * 古い GAS（startSession が無い）なら null（ID トークンをそのまま使う）
+ */
+export async function startSession(cred: { token: string } | { ticket: string }): Promise<SessionResult | null> {
+  try {
+    return await send<SessionResult>({ action: "startSession", ...cred })
+  } catch (e) {
+    if (!(e instanceof AuthError) && e instanceof Error && e.message.startsWith("不明な操作です")) return null
+    throw e
+  }
 }
 
 export function fetchAdminData(): Promise<AdminData> {
