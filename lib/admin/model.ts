@@ -14,7 +14,7 @@ export type RawPartner = {
   progress: Progress | null
 }
 
-export type LogEntry = { 日時: string; 団体名: string; 操作: string; 内容: string }
+export type LogEntry = { 日時: string; 団体名: string; 操作: string; 内容: string; 操作者?: string }
 
 export type AdminData = {
   partners: RawPartner[]
@@ -25,6 +25,8 @@ export type AdminData = {
   fetchedAt: string
   /** GAS のバージョン（1.0.0 より前の GAS では無い） */
   version?: string
+  /** ログインしている人のメールアドレス（GAS v2 以降） */
+  user?: string
 }
 
 export const REVIEW_RESULTS = ["承認", "不承認", "情報不足"] as const

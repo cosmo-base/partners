@@ -11,7 +11,7 @@ import { Panel, inputClass } from "./ui"
 export function LogList() {
   const { data } = useAdmin()
   const [query, setQuery] = useState("")
-  const logs = (data?.logs ?? []).filter((l) => !query || `${l.団体名} ${l.操作} ${l.内容}`.includes(query))
+  const logs = (data?.logs ?? []).filter((l) => !query || `${l.団体名} ${l.操作} ${l.内容} ${l.操作者 ?? ""}`.includes(query))
   return (
     <div className="space-y-5">
       <div>
@@ -21,7 +21,7 @@ export function LogList() {
       <Panel aside={<span className="text-xs text-muted-foreground">{logs.length}件</span>} title="すべての団体">
         <div className="relative mb-4">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input className={cn(inputClass, "pl-9")} placeholder="団体名・操作・内容で検索" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input className={cn(inputClass, "pl-9")} placeholder="団体名・操作・内容・操作者で検索" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         {logs.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">履歴はありません</p>
@@ -33,7 +33,8 @@ export function LogList() {
                   <th className="py-2 pr-3 font-medium w-36">日時</th>
                   <th className="py-2 pr-3 font-medium">団体名</th>
                   <th className="py-2 pr-3 font-medium">操作</th>
-                  <th className="py-2 font-medium">内容</th>
+                  <th className="py-2 pr-3 font-medium">内容</th>
+                  <th className="py-2 font-medium">操作者</th>
                 </tr>
               </thead>
               <tbody>
@@ -46,7 +47,8 @@ export function LogList() {
                       </Link>
                     </td>
                     <td className="py-2 pr-3 font-bold whitespace-nowrap">{l.操作}</td>
-                    <td className="py-2 text-muted-foreground break-all">{l.内容}</td>
+                    <td className="py-2 pr-3 text-muted-foreground break-all">{l.内容}</td>
+                    <td className="py-2 text-xs text-muted-foreground break-all">{l.操作者}</td>
                   </tr>
                 ))}
               </tbody>

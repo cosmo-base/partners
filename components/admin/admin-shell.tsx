@@ -3,11 +3,11 @@
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useState, type ReactNode } from "react"
-import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, RefreshCw, Settings2 } from "lucide-react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, LogOut, RefreshCw, Settings2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getGasUrl, saveGasUrl } from "@/lib/admin/api"
-import { ADMIN_GAS_URL, ADMIN_GAS_VERSION, LINKS } from "@/lib/config"
+import { ADMIN_GAS_URL, ADMIN_GAS_VERSION, GOOGLE_CLIENT_ID, LINKS } from "@/lib/config"
 import { cn } from "@/lib/utils"
 import logoImg from "../../public/logos/CosmoBase_logo_horizontal_navy.png"
 import { useAdmin } from "./admin-provider"
@@ -19,7 +19,7 @@ const NAV = [
 ]
 
 export function AdminShell({ children }: { children: ReactNode }) {
-  const { configured, loading, saving, reload, data, notice, error } = useAdmin()
+  const { configured, loading, saving, reload, data, notice, error, user, logout } = useAdmin()
   const pathname = usePathname()
 
   return (
@@ -46,7 +46,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </nav>
           <div className="ml-auto flex items-center gap-2 pr-2 sm:pr-0">
             <span className="hidden md:inline text-xs text-muted-foreground">{data ? `取得 ${data.fetchedAt}${data.version ? `・GAS v${data.version}` : ""}` : ""}</span>
-            <Button variant="outline" size="sm" onClick={() => reload()} disabled={loading || saving || !configured} aria-label="再読み込み">
+            <Button variant="outline" size="sm" onClick={() => reload()} disabled={loading || saving || !configured || !user} aria-label="再読み込み">
               <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
               <span className="hidden sm:inline">更新</span>
             </Button>
@@ -56,13 +56,29 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 <span className="hidden sm:inline">管理シート</span>
               </a>
             </Button>
+            {user && (
+              <Button variant="ghost" size="sm" onClick={logout} title={`${user.email} からログアウト`} aria-label="ログアウト">
+                <LogOut className="w-4 h-4" />
+                <span className="hidden lg:inline max-w-48 truncate">{user.email}</span>
+              </Button>
+            )}
           </div>
         </div>
       </header>
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-6">
-        {configured && data && <VersionWarning version={data.version} />}
-        {!configured ? <SetupPanel /> : error && !data ? <LoadError message={error} /> : loading && !data ? <Loading /> : children}
+        {configured && user && data && <VersionWarning version={data.version} />}
+        {!configured ? (
+          <SetupPanel />
+        ) : loading && !data ? (
+          <Loading />
+        ) : !user ? (
+          <LoginPanel message={error} />
+        ) : error && !data ? (
+          <LoadError message={error} />
+        ) : (
+          children
+        )}
       </main>
 
       {(saving || notice) && (
@@ -89,6 +105,70 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+const GSI_SRC = "https://accounts.google.com/gsi/client"
+
+/** Google Identity Services のスクリプトを1回だけ読み込む */
+function loadGsi(): Promise<void> {
+  if (window.google?.accounts?.id) return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    let el = document.querySelector<HTMLScriptElement>(`script[src="${GSI_SRC}"]`)
+    if (!el) {
+      el = document.createElement("script")
+      el.src = GSI_SRC
+      el.async = true
+      document.head.appendChild(el)
+    }
+    el.addEventListener("load", () => resolve())
+    el.addEventListener("error", () => reject(new Error("Google ログインを読み込めませんでした")))
+  })
+}
+
+/** 未ログイン・期限切れのときのログイン画面 */
+function LoginPanel({ message }: { message: string | null }) {
+  const { login } = useAdmin()
+  const buttonRef = useRef<HTMLDivElement>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID) return
+    let cancelled = false
+    loadGsi()
+      .then(() => {
+        const id = window.google?.accounts.id
+        if (cancelled || !id || !buttonRef.current) return
+        id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (res) => login(res.credential), auto_select: true, use_fedcm_for_prompt: true })
+        id.renderButton(buttonRef.current, { theme: "filled_black", size: "large", text: "signin_with", shape: "pill", locale: "ja" })
+        // 前にログインした端末なら、ボタンを押さなくても入れる
+        id.prompt()
+      })
+      .catch((e: Error) => !cancelled && setLoadError(e.message))
+    return () => {
+      cancelled = true
+    }
+  }, [login])
+
+  return (
+    <div className="max-w-md mx-auto py-16 text-center space-y-5">
+      <h1 className="text-2xl font-bold">ログイン</h1>
+      <p className="text-sm text-muted-foreground leading-relaxed">
+        パートナー管理画面は、管理シートを編集できる Google アカウントでログインして使います。
+      </p>
+      {message && (
+        <p className="text-sm rounded-lg border border-destructive/50 bg-destructive/5 px-4 py-3 text-left flex items-start gap-2" role="alert">
+          <AlertTriangle className="w-4 h-4 mt-0.5 text-destructive shrink-0" />
+          {message}
+        </p>
+      )}
+      {GOOGLE_CLIENT_ID ? (
+        <div ref={buttonRef} className="flex justify-center min-h-11" />
+      ) : (
+        <p className="text-sm text-cream">Google ログインのクライアント ID（NEXT_PUBLIC_GOOGLE_CLIENT_ID）が設定されていません。</p>
+      )}
+      {loadError && <p className="text-sm text-destructive">{loadError}</p>}
     </div>
   )
 }
@@ -145,8 +225,8 @@ function SetupPanel() {
       <div>
         <h1 className="text-2xl font-bold mb-2">初期設定</h1>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          管理シートとつなぐ GAS の Web アプリの URL を入力してください。GAS のコードとデプロイ手順はリポジトリには置いていないので、管理者から受け取ってください。
-          入力した URL はこの端末のブラウザにだけ保存されます。
+          GAS の Web アプリの URL がビルドに設定されていません（通常は GitHub の Actions 変数 ADMIN_GAS_URL から入ります）。
+          確認用に、ここで入力した URL をこの端末のブラウザに保存して使うこともできます。
         </p>
       </div>
       <form

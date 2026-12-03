@@ -34,14 +34,16 @@ export const SUPABASE = {
 } as const
 
 /**
- * /admin 用 GAS Web アプリの URL（デプロイして発行された /exec の URL）
- * GAS のコードはリポジトリに置かず、別に管理する
- * ※ 認証を付けるまでは、このURLを知っていれば管理シートを読み書きできるので取り扱いに注意
+ * /admin 用 GAS Web アプリの URL と、Google ログインの OAuth クライアント ID
+ * リポジトリには書かず、ビルド時に GitHub の Actions 変数（ADMIN_GAS_URL / GOOGLE_CLIENT_ID）から入れる
+ * ※ どちらも公開サイトの JS には含まれる。アクセスの制御は GAS 側のログイン検証で行う
+ * ※ GAS のコードはリポジトリに置かず、別に管理する
  */
-export const ADMIN_GAS_URL = ""
+export const ADMIN_GAS_URL = process.env.NEXT_PUBLIC_ADMIN_GAS_URL ?? ""
+export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? ""
 
 /** この画面が前提とする GAS のバージョン（GAS の Code.gs の VERSION とメジャーを合わせる） */
-export const ADMIN_GAS_VERSION = "1.0.0"
+export const ADMIN_GAS_VERSION = "2.0.0"
 
 export const LINKS = {
   partnerList: "https://cosmobase.fsif.jp/partners",

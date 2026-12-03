@@ -27,7 +27,18 @@ Next.js の静的書き出し（`output: 'export'`）を GitHub Pages で配信�
 
 データは GAS 経由で管理シートに保存する。**GAS のコードはリポジトリに置かない**（`.gitignore` で `gas/`・`*.gs` を除外）。
 GAS の `VERSION` と `lib/config.ts` の `ADMIN_GAS_VERSION` はメジャーを合わせる（ずれると /admin に警告が出る）。
-**現在はログインなし。** GAS の URL を知っていれば誰でも管理シートを読み書きできるので、URLは共有しないこと（Googleログインは後で追加する）。
+
+**Google ログイン必須。** /admin で Google ログインし、GAS が ID トークンを検証する。通すのは「管理シートの編集者」と、GAS のスクリプト プロパティ `ALLOWED_EMAILS` に書いたアドレスだけ。
+
+設定値はリポジトリに書かず、GitHub の Settings → Secrets and variables → Actions → **Variables** に登録する（ビルド時に埋め込む）。
+
+| 変数 | 中身 |
+|---|---|
+| `ADMIN_GAS_URL` | GAS の Web アプリの URL（…/exec） |
+| `GOOGLE_CLIENT_ID` | OAuth クライアント ID（…apps.googleusercontent.com） |
+
+OAuth クライアントの「承認済みの JavaScript 生成元」に `https://partners.cosmobase.fsif.jp`（ローカルで試すなら `http://localhost:3000` も）を入れる。
+ローカルでは `.env.local` に `NEXT_PUBLIC_ADMIN_GAS_URL` と `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を書く。
 
 ## 開発
 

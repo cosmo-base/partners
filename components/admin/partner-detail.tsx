@@ -784,7 +784,10 @@ function History({ p }: { p: Partner }) {
         <ol className="space-y-2.5 max-h-96 overflow-y-auto">
           {logs.map((l, i) => (
             <li key={`${l.日時}-${i}`} className="text-sm border-l-2 border-border pl-3">
-              <p className="text-xs text-muted-foreground tabular-nums">{l.日時}</p>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {l.日時}
+                {l.操作者 && <span className="ml-2">{l.操作者}</span>}
+              </p>
               <p>
                 <span className="font-bold">{l.操作}</span>
                 {l.内容 && <span className="text-muted-foreground">：{l.内容}</span>}
