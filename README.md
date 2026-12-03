@@ -28,7 +28,12 @@ Next.js の静的書き出し（`output: 'export'`）を GitHub Pages で配信�
 データは GAS 経由で管理シートに保存する。**GAS のコードはリポジトリに置かない**（`.gitignore` で `gas/`・`*.gs` を除外）。
 GAS の `VERSION` と `lib/config.ts` の `ADMIN_GAS_VERSION` はメジャーを合わせる（ずれると /admin に警告が出る）。
 
-**Google ログイン必須。** /admin で Google ログインし、GAS が ID トークンを検証する。通すのは「管理シートの編集者」と、GAS のスクリプト プロパティ `ALLOWED_EMAILS` に書いたアドレスだけ。
+**ログインは FSIF のツールと共通。** /admin で Google ログインすると、GAS（`startSession`）が ID トークンを検証して7日もつセッションを返す（GAS の `FsifSession.gs`。秘密はスクリプト プロパティ `SESSION_SECRET`、自動で作る）。画面は localStorage `cb-admin-session` に置くので、再読み込み・別のタブでもログインしたまま（ログアウトはポータルとは別）。
+FSIF Portal のツールの「開く」から来たときは、URL の `#fsif_ticket=…`（Access Manager が出す引換券）でログインし、Google の画面は出ない。
+
+使える人は **FSIF の Access Manager** で決める（GAS のスクリプト プロパティ `ACCESS_GAS_URL`・`ACCESS_TOOL_ID`・`ACCESS_TOOL_KEY` がそろっているとき。役割の種類は問わない。付け外しは最大5分で反映）。
+3つがそろうまでは、これまでどおり「管理シートの編集者」と `ALLOWED_EMAILS` に書いたアドレスを通す。
+古い GAS（`startSession` が無い）のときは、画面は以前と同じく ID トークン（約1時間）をそのまま使う。
 
 設定値はリポジトリに書かず、GitHub の Settings → Secrets and variables → Actions → **Variables** に登録する（ビルド時に埋め込む）。
 

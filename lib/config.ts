@@ -43,7 +43,7 @@ export const ADMIN_GAS_URL = process.env.NEXT_PUBLIC_ADMIN_GAS_URL ?? ""
 export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? ""
 
 /** この画面が前提とする GAS のバージョン（GAS の Code.gs の VERSION とメジャーを合わせる） */
-export const ADMIN_GAS_VERSION = "2.0.0"
+export const ADMIN_GAS_VERSION = "2.1.0"
 
 export const LINKS = {
   partnerList: "https://cosmobase.fsif.jp/partners",
