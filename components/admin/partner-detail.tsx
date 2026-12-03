@@ -10,7 +10,7 @@ import {
   ACTIVE_STAGES, CHECKLISTS, INTERNAL_CHECKS, POSTPONE_ALERT, PUBLISH_STEPS, REVIEW_RESULTS, STAGES, SUPERVISOR_LIMIT,
   addDays, addMonths, formatJa, isOn, parseDate, toISODate, todayISO, type Partner,
 } from "@/lib/admin/model"
-import { additionalInfoMail, rejectionMail, reminderMail, type MailTemplate } from "@/lib/admin/templates"
+import { additionalInfoMail, approvalMail, rejectionMail, reminderMail, type MailTemplate } from "@/lib/admin/templates"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
 import { AnnouncementPanel } from "./announcement-panel"
@@ -588,16 +588,17 @@ function Mails({ p }: { p: Partner }) {
   const before = String(p.progress.当初公表予定日 || "")
   const mails: MailTemplate[] = [
     additionalInfoMail(p.name, missing),
+    approvalMail(p.name, p.signDate || p.appliedAt, p.plannedPublish, String(p.progress["Discord招待リンク"] || "")),
     rejectionMail(p.name),
     reminderMail(p.name, String(p.progress.原稿送付日 || ""), before, p.plannedPublish),
   ]
-  const suggested = p.reviewResult === "情報不足" || p.stage === "intake" ? "additional" : p.stage === "rejected" ? "rejection" : p.postponeCount > 0 ? "reminder" : "additional"
+  const suggested = p.reviewResult === "情報不足" || p.stage === "intake" ? "additional" : p.stage === "rejected" ? "rejection" : p.postponeCount > 0 ? "reminder" : ["contract", "production", "proof"].includes(p.stage) ? "approval" : "additional"
   const [open, setOpen] = useState(suggested)
   const mail = mails.find((m) => m.key === open)!
 
   return (
     <Panel title="メール文面" aside={<span className="text-xs text-muted-foreground">送信はメールソフトから</span>}>
-      <p className="text-xs text-muted-foreground mb-3">承認通知・原稿確認依頼はKodamaのテンプレートを使います。ここにあるのは追加確認・不承認・催促の文面例です。状況に合わせて書き換えてください。</p>
+      <p className="text-xs text-muted-foreground mb-3">文面は例です。状況に合わせて書き換えてください。承認通知・原稿確認依頼は、確認用PDF（「締結の確認・投稿文」で作ったドキュメントをPDFにしたもの）を添付して送ります。</p>
       <div className="flex flex-wrap gap-1 mb-3">
         {mails.map((m) => (
           <button
@@ -619,6 +620,11 @@ function Mails({ p }: { p: Partner }) {
         </label>
       )}
       {mail.key === "reminder" && p.postponeCount === 0 && <p className="text-xs text-muted-foreground mb-2">まだ延期していません。公表日を延ばすと、変更前後の日付が入ります。</p>}
+      {mail.key === "approval" && (
+        <p className="text-xs text-muted-foreground mb-2">
+          【Ohsumiの概要と案内URL】は書き換えてください。{p.needsSupervisor && <span className="text-primary">送る前に原稿・PDFの上長確認を得てください（担当5団体目まで）。</span>}
+        </p>
+      )}
       {mail.key === "rejection" && p.needsSupervisor && <p className="text-xs text-primary mb-2">送る前に上長の確認を得てください（担当5団体目まで）。</p>}
       <div className="rounded-lg border border-border bg-navy/60 p-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
