@@ -13,6 +13,7 @@ import {
 import { additionalInfoMail, rejectionMail, reminderMail, type MailTemplate } from "@/lib/admin/templates"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
+import { AnnouncementPanel } from "./announcement-panel"
 import { PartnerForms } from "./form-responses"
 import { CheckRow, CopyButton, Panel, StageBadge, Tag, inputClass } from "./ui"
 
@@ -48,6 +49,7 @@ function Detail({ p }: { p: Partner }) {
         <div className="space-y-5 min-w-0">
           <NextAction p={p} />
           <PartnerForms p={p} />
+          <AnnouncementPanel p={p} />
           <PublishChecks p={p} />
           <Checklists p={p} />
           <Mails p={p} />

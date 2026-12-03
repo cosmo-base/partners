@@ -214,6 +214,17 @@ function ResponseCard({ r, defaultOpen = false, showName = false, action }: { r:
 const URL_RE = /^https?:\/\/\S+$/
 
 function FieldValue({ label, value }: { label: string; value: string }) {
+  // 1つの欄に URL が複数行で入っていることがある（ロゴ画像URL など）
+  const lines = value.split(/\n+/).map((s) => s.trim()).filter(Boolean)
+  if (lines.length > 1 && lines.every((l) => URL_RE.test(l))) {
+    return (
+      <span className="block space-y-2">
+        {lines.map((l) => (
+          <FieldValue key={l} label={label} value={l} />
+        ))}
+      </span>
+    )
+  }
   if (URL_RE.test(value)) {
     const isImage = /ロゴ|画像/.test(label) && /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(value)
     return (

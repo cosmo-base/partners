@@ -1,0 +1,224 @@
+// 「パートナー締結に関する確認」（締結日・公表日の連絡と、各アカウントの投稿文）をパートナー申請の回答から作る
+// 文章は決まった型への差し込み。言い換えや要約は担当者が画面で直す
+
+import { formatJa } from "./model"
+
+/** 確認文書に載せるリンク（Discord の招待リンクは団体ごとに違うので入力してもらう） */
+export const ANNOUNCE_LINKS = {
+  partnerPage: "https://partners.cosmobase.fsif.jp/",
+} as const
+
+/** 確認文書の差出人 */
+const SENDER = "未来宇宙産業フォーラム\n眞鍋和士"
+
+/** 投稿文の末尾に付ける運営・コミュニティの紹介 */
+const CB_PROFILE = `【Cosmo Base 運営紹介】
+運営団体：未来宇宙産業フォーラム（ミライウチュウサンギョウフォーラム）
+代表者：共同設立者兼代表　眞鍋 和士（マナベ カズト）
+設立：2023年9月10日
+活動内容：イベントの開催、コミュニティーの運営 他
+
+【Cosmo Base コミュニティー紹介】
+事業名：Cosmo Base（コスモベース）
+代表者：Cosmo Base 事業責任者　後藤 槻成（ゴトウ キナリ）
+設立：2026年4月1日
+サービス内容：メディア、イベント紹介 他`
+
+const HEADLINE = "＼🤝パートナーシップ締結のお知らせ🚀／"
+
+export type AnnounceInput = {
+  /** 団体名（営業リストの表記） */
+  name: string
+  /** パートナー申請の回答（見出し → 値） */
+  fields: Record<string, string>
+  signDate: string
+  publishDate: string
+  /** この団体経由の Discord 招待リンク */
+  discordInvite: string
+}
+
+export type AnnounceSection = { id: string; heading: string; text: string; /** X の投稿など、文字数を気にするもの */ limit?: number }
+
+/** 見出しの表記ゆれ（申請と修正フォームで違う）を吸収して値を取る */
+function pick(fields: Record<string, string>, ...keys: string[]): string {
+  const norm = (s: string) => s.normalize("NFKC").replace(/\s/g, "")
+  const entries = Object.entries(fields).map(([k, v]) => [norm(k), v] as const)
+  for (const key of keys) {
+    const hit = entries.find(([k]) => k === norm(key)) ?? entries.find(([k]) => k.startsWith(norm(key)))
+    if (hit && hit[1].trim()) return hit[1].trim()
+  }
+  return ""
+}
+
+/** 「宇宙科学総合研究会(LYNCS)」→「LYNCS」。かっこが無ければそのまま */
+export function shortName(name: string) {
+  const m = name.normalize("NFKC").match(/\(([^()]+)\)\s*$/)
+  return (m ? m[1] : name).trim()
+}
+
+/** https://x.com/keio_LYNCS → @keio_LYNCS */
+function handleOf(url: string, hosts: RegExp): string {
+  const m = url.match(new RegExp(`^https?://(?:www\\.)?(?:${hosts.source})/@?([\\w.]+)`, "i"))
+  return m ? `@${m[1]}` : ""
+}
+
+function dateJa(v: string) {
+  const s = formatJa(v, false)
+  return s === "—" ? "（未定）" : s
+}
+
+/** 空の行を詰めて、続く空行を1つにする */
+function tidy(text: string) {
+  return text.replace(/\n{3,}/g, "\n\n").trim()
+}
+
+export function buildAnnouncement({ name, fields, signDate, publishDate, discordInvite }: AnnounceInput): AnnounceSection[] {
+  const short = shortName(name)
+  const tag = `#${short.normalize("NFKC").replace(/[\s・()（）「」]/g, "")}`
+  const furigana = pick(fields, "ふりがな")
+  const kind = pick(fields, "パートナー種別")
+  const activity = pick(fields, "活動・事業内容")
+  const achievements = pick(fields, "主な実績")
+  const intro50 = pick(fields, "団体紹介（50文字）", "団体紹介の文章(50文字以下)", "団体紹介(50")
+  const intro250 = pick(fields, "団体紹介（250文字）", "団体紹介の文章(250文字以下)", "団体紹介(250") || activity
+  const hp = pick(fields, "SNSリンク(HP)")
+  const x = pick(fields, "SNSリンク(X)")
+  const insta = pick(fields, "SNSリンク(Instagram)")
+  const facebook = pick(fields, "SNSリンク(Facebook)")
+  const note = pick(fields, "SNSリンク(note)")
+  const others = ["SNSリンク(そのほか①)", "SNSリンク(そのほか②)", "SNSリンク(そのほか③)", "SNSリンク(その他①)", "SNSリンク(その他②)"]
+    .map((k) => pick(fields, k))
+    .filter(Boolean)
+  const xHandle = handleOf(x, /x\.com|twitter\.com/) || x
+  const instaHandle = handleOf(insta, /instagram\.com/) || insta
+  const logos = pick(fields, "ロゴ画像URL")
+
+  const accountLine = (handle: string) => (handle ? `\n\n👇${short}様のアカウントはこちら！\n${handle}` : "")
+  const hashtags = (...extra: string[]) => ["#CosmoBase", ...extra, tag, "#宇宙", "#パートナーシップ", kind ? `#${kind.replace(/\s/g, "")}` : ""].filter(Boolean).join(" ")
+
+  const profile = tidy(`【${name} 団体概要】
+団体名：${name}${furigana ? `（${furigana}）` : ""}
+${activity ? `活動内容：${activity}` : ""}
+${achievements ? `主な実績：${achievements}` : ""}
+${hp ? `公式サイト：${hp}` : ""}
+${x ? `X：${x}` : ""}
+${insta ? `Instagram：${insta}` : ""}
+${facebook ? `Facebook：${facebook}` : ""}
+${note ? `note：${note}` : ""}
+${others.map((o) => `その他：${o}`).join("\n")}`).replace(/\n\n/g, "\n")
+
+  const article = (lead: string) =>
+    tidy(`${lead}
+【${name}様の紹介】
+${intro250}
+
+本パートナーシップは、宇宙に関心を持つ人々の学びと交流の機会を広げ、宇宙をより身近に感じられる環境を共につくることを目的として実現いたしました。
+今後、Cosmo Base は ${short}様と連携し、それぞれの活動や知見を生かしながら、宇宙をさらに身近にするための取り組みを進めてまいります。
+
+${profile}
+
+${CB_PROFILE}`)
+
+  const withHandle = (handle: string) => (handle && handle.startsWith("@") ? `${name}（${handle}）` : name)
+
+  return [
+    {
+      id: "confirm",
+      heading: "パートナー締結に関する確認",
+      text: tidy(`${SENDER}
+
+　この度は Cosmo Base のパートナーとなっていただきありがとうございます。改めてパートナーシップ締結に関してご報告いたします。
+
+以下パートナーシップ締結に関する事項
+締結日：${dateJa(signDate)}
+公表日：${dateJa(publishDate)}
+※公表日前日18:00時点で下記投稿文の確認が取れない場合は、公表日を1日ずつ延期します。
+
+パートナー団体専用ページ
+${ANNOUNCE_LINKS.partnerPage}
+
+パートナー団体経由の招待リンク
+${discordInvite.trim() || "（招待リンク）"}
+こちらのリンクは Cosmo Base を紹介する際などにもご活用ください。
+
+また、パートナーシップ共有に先立ち下記投稿文のご確認をお願いいたします。
+追記したい文章等がございましたらお気軽に連絡いただけますと幸いです。（公表日が遅れることなどは気にしないでください。）`),
+    },
+    {
+      id: "cb_x",
+      heading: "X(旧Twitter)投稿(Cosmo Base アカウント)",
+      limit: 140,
+      text: tidy(`${HEADLINE}
+
+「${name}」様とパートナーシップを締結いたしました✨
+${intro50}${accountLine(xHandle)}`),
+    },
+    {
+      id: "cb_instagram",
+      heading: "Instagram投稿(Cosmo Base アカウント)",
+      text: tidy(`${HEADLINE}
+【Cosmo Base × ${name}】
+
+「${name}」様とパートナーシップを締結いたしました✨
+${intro50}
+
+🌟主な活動内容
+${activity}
+Cosmo Base の「宇宙をもっと身近にする」という理念のもと、互いの活動を生かしながら連携していきます🤝
+
+これから一緒に、宇宙への興味や学びが広がる取り組みを進めてまいります！🚀${accountLine(instaHandle)}
+
+${hashtags()}`),
+    },
+    {
+      id: "cb_note",
+      heading: "note及びHP投稿文(Cosmo Base アカウント)",
+      text: article(`Cosmo Base はこのたび、「${name}」様とパートナーシップを締結したことをお知らせいたします。`),
+    },
+    {
+      id: "fsif_x",
+      heading: "X(旧Twitter)投稿(FSIF アカウント)",
+      limit: 140,
+      text: tidy(`${HEADLINE}
+
+FSIF が運営する宇宙コミュニティー「Cosmo Base」は、「${withHandle(xHandle)}」様とパートナーシップを締結いたしました✨
+
+詳細はこちら
+（note のリンク）`),
+    },
+    {
+      id: "fsif_instagram",
+      heading: "Instagram投稿(FSIF アカウント)",
+      text: tidy(`${HEADLINE}
+FSIF が運営する宇宙コミュニティー「Cosmo Base」は、「${withHandle(instaHandle)}」様とパートナーシップを締結いたしました✨
+
+${intro50}
+
+今後の共同企画や情報発信にも、ぜひご注目ください。
+
+${hashtags("#FSIF")}`),
+    },
+    {
+      id: "fsif_hp",
+      heading: "HP投稿文(FSIF アカウント)",
+      text: article(`FSIF が運営する宇宙コミュニティー「Cosmo Base」はこのたび、「${name}」様とパートナーシップを締結したことをお知らせいたします。`),
+    },
+    {
+      id: "images",
+      heading: "画像",
+      text: tidy(`パートナー締結紹介画像①：X、HP、note の投稿で使用する。
+パートナー締結紹介画像②：Instagram の投稿で使用する。
+${logos ? `\n申請時のロゴ画像：\n${logos}` : ""}`),
+    },
+  ]
+}
+
+/** X の文字数（全角を1、半角を0.5、URL は11.5として数える） */
+export function xLength(text: string) {
+  const urls = text.match(/https?:\/\/\S+/g) ?? []
+  let rest = text
+  for (const u of urls) rest = rest.replace(u, "")
+  let n = urls.length * 11.5
+  for (const ch of rest) n += /[\u0000-ჿ -‍‐-‟′-‷]/.test(ch) ? 0.5 : 1
+  return Math.ceil(n)
+}

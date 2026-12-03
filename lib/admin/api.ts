@@ -73,6 +73,12 @@ export type AdminAction =
   | { action: "setCheck"; name: string; column: string; value: boolean }
   | { action: "postpone"; name: string }
   | { action: "addNote"; name: string; detail: string; kind?: string }
+  /** 「パートナー締結に関する確認」を Google ドキュメントにする（GAS v2.3 以降） → { url } */
+  | { action: "createConfirmDoc"; name: string; title: string; blocks: { heading: string; text: string }[] }
+  /** 団体の Drive フォルダを用意する（GAS v2.4 以降） → { url } */
+  | { action: "ensurePartnerFolder"; name: string }
+  /** 締結告知画像①②を雛形から作る（GAS v2.4 以降） → { folderUrl, images: [{ label, slidesUrl, imageUrl }] } */
+  | { action: "makeAnnounceImage"; name: string; logoUrls: string[] }
 
 export function postAction<T = unknown>(body: AdminAction): Promise<T> {
   return call<T>(body)
