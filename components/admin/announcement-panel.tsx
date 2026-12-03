@@ -24,7 +24,10 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
   const [docUrl, setDocUrl] = useState("")
   const savedDoc = String(p.progress["確認文書"] || "")
   const folderUrl = String(p.progress["団体フォルダ"] || "")
-  const imageUrl = String(p.progress["締結画像"] || "")
+  const images = [
+    { label: "①", url: String(p.progress["締結画像"] || "") },
+    { label: "②", url: String(p.progress["締結画像②"] || "") },
+  ].filter((x) => x.url)
   const [busy, setBusy] = useState<"" | "folder" | "image">("")
   const application = applications[pick]
   const logoUrls = (application?.fields["ロゴ画像URL"] ?? "").split(/\s+/).filter((u) => /^https?:\/\//.test(u))
@@ -96,17 +99,17 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
         )}
         <Button variant="outline" size="sm" disabled={saving || logoUrls.length === 0} onClick={() => act("image")}>
           {busy === "image" ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
-          {imageUrl ? "締結画像①を作り直す" : "締結画像①を作る"}
+          {images.length ? "締結画像を作り直す" : "締結画像を作る"}
         </Button>
-        {imageUrl && (
-          <a href={imageUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline inline-flex items-center gap-1">
-            締結画像① <ExternalLink className="w-3 h-3" />
+        {images.map((img) => (
+          <a key={img.label} href={img.url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline inline-flex items-center gap-1">
+            締結画像{img.label} <ExternalLink className="w-3 h-3" />
           </a>
-        )}
+        ))}
         <span className="text-xs text-muted-foreground w-full">
           {logoUrls.length === 0
-            ? "申請にロゴ画像URLが無いため、締結画像①は作れません。"
-            : "雛形のスライドに申請のロゴを差し込み、団体フォルダに PNG で保存します（スライドも残るので手直しできます）。"}
+            ? "申請にロゴ画像URLが無いため、締結画像は作れません。"
+            : "雛形のスライドに申請のロゴを差し込み、締結画像①（X・HP・note 用）と②（Instagram 用）を団体フォルダに PNG で保存します（スライドも残るので手直しできます）。"}
         </span>
       </div>
 
@@ -169,7 +172,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            ドキュメントは団体フォルダに作ります。締結画像①を先に作っておくと、ドキュメントの最後に入ります（画像②は手で貼り付けてください）。
+            ドキュメントは団体フォルダに作ります。締結画像を先に作っておくと、ドキュメントの最後に画像①②が入ります。
           </p>
         </div>
       )}

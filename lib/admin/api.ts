@@ -77,7 +77,7 @@ export type AdminAction =
   | { action: "createConfirmDoc"; name: string; title: string; blocks: { heading: string; text: string }[] }
   /** 団体の Drive フォルダを用意する（GAS v2.4 以降） → { url } */
   | { action: "ensurePartnerFolder"; name: string }
-  /** 締結告知画像①を雛形から作る（GAS v2.4 以降） → { folderUrl, slidesUrl, imageUrl } */
+  /** 締結告知画像①②を雛形から作る（GAS v2.4 以降） → { folderUrl, images: [{ label, slidesUrl, imageUrl }] } */
   | { action: "makeAnnounceImage"; name: string; logoUrls: string[] }
 
 export function postAction<T = unknown>(body: AdminAction): Promise<T> {
