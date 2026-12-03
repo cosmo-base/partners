@@ -27,6 +27,53 @@ export type AdminData = {
   version?: string
   /** ログインしている人のメールアドレス（GAS v2 以降） */
   user?: string
+  /** フォームの回答（GAS v2.2 以降） */
+  forms?: Partial<Record<FormKey, FormSet>>
+}
+
+/* ─────────── フォームの回答 ─────────── */
+
+export type FormKey = "join" | "update" | "event" | "library"
+export type FormRow = { timestamp: string; name: string; fields: Record<string, string> }
+export type FormSet = { label: string; configured: boolean; sheet?: string; rows: FormRow[]; error?: string }
+export type FormResponse = FormRow & { form: FormKey; label: string }
+
+export const FORM_KEYS: FormKey[] = ["join", "update", "event", "library"]
+
+/** 回答ごとの見出しに添える項目 */
+export const FORM_SUMMARY: Record<FormKey, string[]> = {
+  join: ["パートナー種別", "担当者名"],
+  update: ["担当者名"],
+  event: ["登壇の種類", "登壇回"],
+  library: ["タイトル", "資料の種類"],
+}
+
+const ORG_PREFIXES = /(株式会社|有限会社|合同会社|一般社団法人|一般財団法人|公益社団法人|公益財団法人|特定非営利活動法人|NPO法人|\(株\)|\(有\)|\(同\)|\(一社\)|\(一財\))/gi
+
+/** 団体名の照合用：全角半角・空白・法人格の違いを吸収する */
+export function normalizeOrgName(name: string): string {
+  return name.normalize("NFKC").replace(ORG_PREFIXES, "").replace(/[\s・･.,、。「」『』"'“”]/g, "").toLowerCase()
+}
+
+/** すべてのフォームの回答（新しい順） */
+export function allResponses(data: AdminData | null): FormResponse[] {
+  if (!data?.forms) return []
+  return FORM_KEYS.flatMap((form) => (data.forms?.[form]?.rows ?? []).map((r) => ({ ...r, form, label: data.forms![form]!.label })))
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+}
+
+/** 団体ごとの回答と、どの団体にも結び付かない回答に分ける */
+export function groupResponses(data: AdminData | null, partners: Partner[]) {
+  const byKey = new Map<string, string>()
+  for (const p of partners) byKey.set(normalizeOrgName(p.name), p.name)
+  const byPartner = new Map<string, FormResponse[]>()
+  const unmatched: FormResponse[] = []
+  for (const r of allResponses(data)) {
+    const name = r.name && byKey.get(normalizeOrgName(r.name))
+    if (!name) unmatched.push(r)
+    else byPartner.set(name, [...(byPartner.get(name) ?? []), r])
+  }
+  return { byPartner, unmatched }
 }
 
 export const REVIEW_RESULTS = ["承認", "不承認", "情報不足"] as const

@@ -26,7 +26,7 @@ Next.js の静的書き出し（`output: 'export'`）を GitHub Pages で配信�
 - 対応履歴：admin からの操作とメモの一覧
 
 データは GAS 経由で管理シートに保存する。**GAS のコードはリポジトリに置かない**（`.gitignore` で `gas/`・`*.gs` を除外）。
-GAS の `VERSION` と `lib/config.ts` の `ADMIN_GAS_VERSION` はメジャーを合わせる（ずれると /admin に警告が出る）。
+GAS の `VERSION` は `lib/config.ts` の `ADMIN_GAS_VERSION` 以上・同じメジャーにする（GAS が古いと /admin に警告が出る）。
 
 **ログインは FSIF のツールと共通。** /admin で Google ログインすると、GAS（`startSession`）が ID トークンを検証して7日もつセッションを返す（GAS の `FsifSession.gs`。秘密はスクリプト プロパティ `SESSION_SECRET`、自動で作る）。画面は localStorage `cb-admin-session` に置くので、再読み込み・別のタブでもログインしたまま（ログアウトはポータルとは別）。
 FSIF Portal のツールの「開く」から来たときは、URL の `#fsif_ticket=…`（Access Manager が出す引換券）でログインし、Google の画面は出ない。

@@ -13,6 +13,7 @@ import {
 import { additionalInfoMail, rejectionMail, reminderMail, type MailTemplate } from "@/lib/admin/templates"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
+import { PartnerForms } from "./form-responses"
 import { CheckRow, CopyButton, Panel, StageBadge, Tag, inputClass } from "./ui"
 
 export function PartnerDetail() {
@@ -46,6 +47,7 @@ function Detail({ p }: { p: Partner }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <div className="space-y-5 min-w-0">
           <NextAction p={p} />
+          <PartnerForms p={p} />
           <PublishChecks p={p} />
           <Checklists p={p} />
           <Mails p={p} />
