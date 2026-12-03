@@ -24,6 +24,16 @@ npm install
 npm run dev
 ```
 
+## ブランド
+
+「Cosmo Base Brand Guideline v1.0」に準拠している。
+
+- 色：Cosmo Navy／Star White／Sky Blue／Moon Cream／Ocean Blue（`app/globals.css` 冒頭）
+- 書体：Noto Sans JP（基本）、Noto Serif JP（トップの見出しのみ）
+- ロゴ：`public/logos/` にガイドラインのファイル名で配置（Ocean・Black は掲載しない）
+  - ヘッダー：タグラインなし／トップ：正式ロゴ（Navy）／ファビコン：シンボル（透過）
+- フッターに（運営：FSIF）を記載
+
 ## よく触る場所
 
 - 送信先URL・Googleフォームの entry ID・外部リンク：`lib/config.ts`

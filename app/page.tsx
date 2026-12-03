@@ -1,7 +1,9 @@
 import type { Metadata } from "next"
+import Image from "next/image"
 import { ClipboardList, Download, FileEdit, FolderUp, Mic, Users } from "lucide-react"
 import { FormCard } from "@/components/form-card"
 import { PageShell } from "@/components/page-shell"
+import officialLogo from "../public/logos/CosmoBase_logo_horizontal_tagline_navy.png"
 
 export const metadata: Metadata = {
   title: { absolute: "Cosmo Base パートナーページ" },
@@ -49,14 +51,15 @@ const formCards = [
 export default function PartnerDashboard() {
   return (
     <PageShell backLink={false} width="wide">
-      <div className="text-center mb-10 md:mb-14 pt-4">
-        <p className="text-xs font-semibold tracking-[0.3em] text-primary mb-3">FOR PARTNERS</p>
-        <h1 className="text-3xl md:text-4xl font-bold mb-3 text-balance">パートナーページ</h1>
-        <p className="text-muted-foreground text-lg">宇宙を、楽しむ。</p>
+      {/* トップは正式ロゴ（タグラインあり・Navy）。ロゴ地と背景が同じ色なので面ごと馴染む */}
+      <div className="text-center mb-10 md:mb-14">
+        <Image src={officialLogo} alt="Cosmo Base 宇宙を、楽しむ。" className="w-full max-w-md mx-auto h-auto" priority />
+        <h1 className="mt-2 font-serif text-3xl md:text-4xl font-semibold tracking-wide text-balance">パートナーページ</h1>
+        <p className="mt-3 text-muted-foreground">各種申請・資料の格納・ロゴのダウンロードはこちらから。</p>
       </div>
 
       <section className="max-w-5xl mx-auto">
-        <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
+        <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
           <span className="w-1 h-6 bg-primary rounded-full" />
           各種申請・ダウンロード
         </h2>

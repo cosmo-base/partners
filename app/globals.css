@@ -3,47 +3,50 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Cosmo Base - Dark Space Theme */
+/*
+ * Cosmo Base ブランドカラー（Brand Guideline v1.0）
+ *   Cosmo Navy  #000033  メイン｜背景・ロゴ地
+ *   Star White  #EEEEFF  文字色
+ *   Sky Blue    #83CBEB  アクセント｜強調・線・アイコン（Navy地）
+ *   Moon Cream  #EEEEBB  アクセント｜ハイライト・数字・バッジ
+ *   Ocean Blue  #0B76A0  アクセント｜ボタン・告知の面（Navy地の文字には使わない）
+ * 面や線は Navy に Star White を薄く重ねて作り、パレット外の色相は使わない。
+ * エラー表示の赤のみ、機能上の例外として使う。
+ */
 :root {
-  --background: oklch(0.12 0.02 260);
-  --foreground: oklch(0.95 0.01 260);
-  --card: oklch(0.16 0.025 260);
-  --card-foreground: oklch(0.95 0.01 260);
-  --popover: oklch(0.14 0.02 260);
-  --popover-foreground: oklch(0.95 0.01 260);
-  --primary: oklch(0.7 0.15 220);
-  --primary-foreground: oklch(0.98 0 0);
-  --secondary: oklch(0.22 0.03 260);
-  --secondary-foreground: oklch(0.9 0.01 260);
-  --muted: oklch(0.2 0.02 260);
-  --muted-foreground: oklch(0.65 0.02 260);
-  --accent: oklch(0.55 0.2 180);
-  --accent-foreground: oklch(0.98 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.577 0.245 27.325);
-  --border: oklch(0.28 0.03 260);
-  --input: oklch(0.22 0.025 260);
-  --ring: oklch(0.6 0.15 220);
-  --chart-1: oklch(0.7 0.15 220);
-  --chart-2: oklch(0.55 0.2 180);
-  --chart-3: oklch(0.6 0.18 280);
-  --chart-4: oklch(0.75 0.12 60);
-  --chart-5: oklch(0.65 0.15 320);
+  --cosmo-navy: #000033;
+  --star-white: #eeeeff;
+  --sky-blue: #83cbeb;
+  --moon-cream: #eeeebb;
+  --ocean-blue: #0b76a0;
+
+  --background: var(--cosmo-navy);
+  --foreground: var(--star-white);
+  --card: color-mix(in oklab, var(--cosmo-navy), var(--star-white) 5%);
+  --card-foreground: var(--star-white);
+  --popover: color-mix(in oklab, var(--cosmo-navy), var(--star-white) 6%);
+  --popover-foreground: var(--star-white);
+  --primary: var(--sky-blue);
+  --primary-foreground: var(--cosmo-navy);
+  --secondary: color-mix(in oklab, var(--cosmo-navy), var(--star-white) 9%);
+  --secondary-foreground: var(--star-white);
+  --muted: color-mix(in oklab, var(--cosmo-navy), var(--star-white) 7%);
+  --muted-foreground: color-mix(in oklab, var(--star-white), var(--cosmo-navy) 30%);
+  --accent: var(--moon-cream);
+  --accent-foreground: var(--cosmo-navy);
+  --cta: var(--ocean-blue);
+  --cta-foreground: var(--star-white);
+  --destructive: #e5484d;
+  --destructive-foreground: var(--star-white);
+  --border: color-mix(in oklab, var(--cosmo-navy), var(--star-white) 16%);
+  --input: color-mix(in oklab, var(--cosmo-navy), var(--star-white) 20%);
+  --ring: var(--sky-blue);
   --radius: 0.75rem;
-  --sidebar: oklch(0.14 0.02 260);
-  --sidebar-foreground: oklch(0.95 0.01 260);
-  --sidebar-primary: oklch(0.7 0.15 220);
-  --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: oklch(0.22 0.03 260);
-  --sidebar-accent-foreground: oklch(0.9 0.01 260);
-  --sidebar-border: oklch(0.28 0.03 260);
-  --sidebar-ring: oklch(0.6 0.15 220);
-  --glow: oklch(0.6 0.15 220 / 0.4);
 }
 
 @theme inline {
-  --font-sans: 'Geist', 'Geist Mono Fallback';
-  --font-mono: 'Geist Mono', 'Geist Mono Fallback';
+  --font-sans: var(--font-noto-sans-jp), 'Noto Sans JP', sans-serif;
+  --font-serif: var(--font-noto-serif-jp), 'Noto Serif JP', serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -58,42 +61,29 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-cta: var(--cta);
+  --color-cta-foreground: var(--cta-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
+  --color-navy: var(--cosmo-navy);
+  --color-star: var(--star-white);
+  --color-sky: var(--sky-blue);
+  --color-cream: var(--moon-cream);
+  --color-ocean: var(--ocean-blue);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-glow: var(--glow);
 }
 
-/* Custom glassmorphism utilities */
+/* 半透明のカード面 */
 .glass-card {
-  background: oklch(0.16 0.025 260 / 0.6);
+  background: color-mix(in oklab, var(--cosmo-navy), var(--star-white) 5%);
   backdrop-filter: blur(12px);
-  border: 1px solid oklch(0.4 0.05 260 / 0.2);
-}
-
-.glass-card:hover {
-  background: oklch(0.18 0.03 260 / 0.7);
-  border-color: oklch(0.6 0.15 220 / 0.4);
-  box-shadow: 0 0 30px oklch(0.6 0.15 220 / 0.15);
+  border: 1px solid var(--border);
 }
 
 /* Star background animation */
@@ -113,10 +103,4 @@
   body {
     @apply bg-background text-foreground;
   }
-}
-/* フォーム全体はホバーで光らせない */
-form.glass-card:hover {
-  background: oklch(0.16 0.025 260 / 0.6);
-  border-color: oklch(0.4 0.05 260 / 0.2);
-  box-shadow: none;
 }

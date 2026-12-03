@@ -12,7 +12,7 @@ const controlClass = "bg-secondary/50"
 
 function RequiredMark() {
   return (
-    <span className="ml-1.5 text-[10px] font-semibold bg-red-500/20 text-red-400 px-1.5 py-0.5 rounded align-middle">
+    <span className="ml-1.5 text-[10px] font-semibold bg-cream/15 text-cream px-1.5 py-0.5 rounded align-middle">
       必須
     </span>
   )
@@ -97,7 +97,7 @@ export function TextAreaField({ name, label, hint, required, maxLength, classNam
         {...props}
       />
       {maxLength && (
-        <p className={cn("text-right text-xs mt-1", length >= maxLength ? "text-amber-400" : "text-muted-foreground")}>
+        <p className={cn("text-right text-xs mt-1", length >= maxLength ? "text-cream" : "text-muted-foreground")}>
           {length} / {maxLength}
         </p>
       )}
@@ -169,7 +169,7 @@ export function ChoiceOption({ type, name, value, required, onChange, children, 
         value={value}
         required={required}
         onChange={(e) => onChange?.(e.target.value)}
-        className="mt-0.5 w-4 h-4 shrink-0 accent-[var(--primary)]"
+        className="mt-0.5 w-4 h-4 shrink-0 accent-[var(--sky-blue)]"
       />
       <span className="text-sm leading-snug flex-1">{children}</span>
     </label>
@@ -252,8 +252,8 @@ export function FileDrop({ name, label, required, hint, accept, file, onFileChan
 export function FormError({ message }: { message: string | null }) {
   if (!message) return null
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-300">
-      <AlertCircle className="w-5 h-5 shrink-0 mt-px" />
+    <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-star">
+      <AlertCircle className="w-5 h-5 shrink-0 mt-px text-destructive" />
       <p className="leading-relaxed">{message}</p>
     </div>
   )

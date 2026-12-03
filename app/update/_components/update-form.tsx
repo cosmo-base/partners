@@ -41,7 +41,7 @@ function EditSection({ title, open, onToggle, children }: { title: string; open:
     <div className={cn("border rounded-lg transition-colors overflow-hidden", open ? "border-primary/50 bg-primary/5" : "border-border/50 bg-secondary/20 hover:bg-secondary/30")}>
       <label className="flex items-center justify-between p-4 cursor-pointer select-none">
         <span className="flex items-center gap-3">
-          <input type="checkbox" checked={open} onChange={onToggle} className="w-5 h-5 accent-[var(--primary)]" />
+          <input type="checkbox" checked={open} onChange={onToggle} className="w-5 h-5 accent-[var(--sky-blue)]" />
           <span className={cn("font-semibold", open && "text-primary")}>{title}</span>
         </span>
         <ChevronDown className={cn("w-5 h-5 text-muted-foreground transition-transform", open && "rotate-180 text-primary")} />
