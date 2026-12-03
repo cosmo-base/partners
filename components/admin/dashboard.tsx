@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { ACTIVE_STAGES, STAGES, formatShort, isOn, todayISO, type Partner, type StageKey } from "@/lib/admin/model"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
+import { FormsOverview } from "./form-responses"
 import { Panel, StageBadge, Tag, inputClass } from "./ui"
 
 type Filter = "active" | "sales" | "closed" | "all" | StageKey
@@ -130,6 +131,8 @@ export function Dashboard() {
           items={supervisor.map((p) => ({ p, text: `${p.owner}さんの${p.ownerIndex}団体目｜${STAGES[p.stage].label}`, tone: "sky" as const }))}
         />
       </div>
+
+      <FormsOverview />
 
       <Panel
         title="団体一覧"

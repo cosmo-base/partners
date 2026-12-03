@@ -173,16 +173,24 @@ function LoginPanel({ message }: { message: string | null }) {
   )
 }
 
-/** GAS のメジャーバージョンが画面の前提と違うときの警告 */
+/** "2.1.0" → [2, 1, 0] */
+function parseVersion(v: string) {
+  return v.split(".").map((x) => Number(x) || 0)
+}
+
+/** GAS が画面の前提より古いか、メジャーバージョンが違うときの警告 */
 function VersionWarning({ version }: { version?: string }) {
-  const major = (v: string) => v.split(".")[0]
-  if (version && major(version) === major(ADMIN_GAS_VERSION)) return null
+  if (version) {
+    const [ma, mi = 0, pa = 0] = parseVersion(version)
+    const [rma, rmi = 0, rpa = 0] = parseVersion(ADMIN_GAS_VERSION)
+    if (ma === rma && (mi > rmi || (mi === rmi && pa >= rpa))) return null
+  }
   return (
     <div className="mb-6 rounded-xl border border-destructive/50 bg-destructive/5 p-4 text-sm flex items-start gap-2" role="alert">
       <AlertTriangle className="w-4 h-4 mt-0.5 text-destructive shrink-0" />
       <p className="text-muted-foreground">
         <span className="font-bold text-foreground">GAS のバージョンが合っていません。</span>
-        この画面は GAS v{ADMIN_GAS_VERSION} 系を前提としていますが、接続先は{version ? ` v${version} ` : "バージョン不明（古いコード）"}です。GAS を更新して再デプロイしてください。
+        この画面は GAS v{ADMIN_GAS_VERSION} 以降（v{ADMIN_GAS_VERSION.split(".")[0]} 系）を前提としていますが、接続先は{version ? ` v${version} ` : "バージョン不明（古いコード）"}です。GAS を更新して再デプロイしてください。
       </p>
     </div>
   )

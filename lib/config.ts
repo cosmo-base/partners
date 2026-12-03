@@ -42,8 +42,8 @@ export const SUPABASE = {
 export const ADMIN_GAS_URL = process.env.NEXT_PUBLIC_ADMIN_GAS_URL ?? ""
 export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? ""
 
-/** この画面が前提とする GAS のバージョン（GAS の Code.gs の VERSION とメジャーを合わせる） */
-export const ADMIN_GAS_VERSION = "2.0.0"
+/** この画面が前提とする GAS のバージョン（GAS がこれより古いか、メジャーが違うと /admin に警告が出る） */
+export const ADMIN_GAS_VERSION = "2.2.0"
 
 export const LINKS = {
   partnerList: "https://cosmobase.fsif.jp/partners",
