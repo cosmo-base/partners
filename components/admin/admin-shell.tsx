@@ -51,7 +51,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 読み込み {(data.clientMs / 1000).toFixed(1)}秒
               </span>
             )}
-            <Button variant="outline" size="sm" onClick={() => reload()} disabled={loading || saving || !configured || !user} aria-label="再読み込み">
+            <Button variant="outline" size="sm" onClick={() => reload(true)} disabled={loading || saving || !configured || !user} aria-label="再読み込み">
               <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
               <span className="hidden sm:inline">更新</span>
             </Button>
