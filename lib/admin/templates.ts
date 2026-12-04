@@ -103,7 +103,8 @@ ${discordInvite.trim() || "【招待リンク】"}
 団体内で共有していただいて構いません。Cosmo Baseを紹介いただく際にもご活用ください。
 
 ■ Ohsumi
-【Ohsumiの概要と案内URL】
+FSIFのツール「Ohsumi」を、パートナー特典としてご利用いただけます。
+https://ohsumi.fsif.jp/
 ご利用を希望される場合は、本メールにご返信ください。
 
 ■ パートナー特典

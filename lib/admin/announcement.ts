@@ -15,21 +15,13 @@ export const PARTNER_PAGE_GUIDE = `ロゴのダウンロード、掲載情報の
 Discord に参加された方は、下記から申請いただくとパートナー限定チャンネルにご招待します（団体の皆さまでお申し込みいただけます）。
 ${ANNOUNCE_LINKS.memberForm}`
 
-/** 確認文書の差出人 */
-const SENDER = "未来宇宙産業フォーラム\n眞鍋和士"
+/** 差出人・運営紹介（個人名を含むので GAS の ANNOUNCE_TEXT に置き、一覧で受け取る。GAS v2.8 以降） */
+export type AnnounceText = { sender: string; cbProfile: string }
 
-/** 投稿文の末尾に付ける運営・コミュニティの紹介 */
-const CB_PROFILE = `【Cosmo Base 運営紹介】
-運営団体：未来宇宙産業フォーラム（ミライウチュウサンギョウフォーラム）
-代表者：共同設立者兼代表　眞鍋 和士（マナベ カズト）
-設立：2023年9月10日
-活動内容：イベントの開催、コミュニティーの運営 他
-
-【Cosmo Base コミュニティー紹介】
-事業名：Cosmo Base（コスモベース）
-代表者：Cosmo Base 事業責任者　後藤 槻成（ゴトウ キナリ）
-設立：2026年4月1日
-サービス内容：メディア、イベント紹介 他`
+const MISSING_TEXT: AnnounceText = {
+  sender: "（差出人：GAS を 2.8.0 以降にすると入ります）",
+  cbProfile: "（運営・コミュニティの紹介：GAS を 2.8.0 以降にすると入ります）",
+}
 
 const HEADLINE = "＼🤝パートナーシップ締結のお知らせ🚀／"
 
@@ -44,6 +36,8 @@ export type AnnounceInput = {
   discordInvite: string
   /** 公開した note の記事 URL（まだなら空） */
   noteUrl?: string
+  /** 差出人・運営紹介（GAS から） */
+  text?: AnnounceText
 }
 
 export type AnnounceSection = { id: string; heading: string; text: string; /** X の投稿など、文字数を気にするもの */ limit?: number }
@@ -81,7 +75,7 @@ function tidy(text: string) {
   return text.replace(/\n{3,}/g, "\n\n").trim()
 }
 
-export function buildAnnouncement({ name, fields, signDate, publishDate, discordInvite, noteUrl }: AnnounceInput): AnnounceSection[] {
+export function buildAnnouncement({ name, fields, signDate, publishDate, discordInvite, noteUrl, text = MISSING_TEXT }: AnnounceInput): AnnounceSection[] {
   const short = shortName(name)
   const tag = `#${short.normalize("NFKC").replace(/[\s・()（）「」]/g, "")}`
   const furigana = pick(fields, "ふりがな")
@@ -126,7 +120,7 @@ ${intro250}
 
 ${profile}
 
-${CB_PROFILE}`)
+${text.cbProfile}`)
 
   const withHandle = (handle: string) => (handle && handle.startsWith("@") ? `${name}（${handle}）` : name)
 
@@ -134,7 +128,7 @@ ${CB_PROFILE}`)
     {
       id: "confirm",
       heading: "パートナー締結に関する確認",
-      text: tidy(`${SENDER}
+      text: tidy(`${text.sender}
 
 　この度は Cosmo Base のパートナーとなっていただきありがとうございます。改めてパートナーシップ締結に関してご報告いたします。
 

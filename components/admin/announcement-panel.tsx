@@ -12,7 +12,7 @@ import { CopyButton, Panel, inputClass } from "./ui"
 
 /** 団体の詳細：パートナー申請の回答から「パートナー締結に関する確認」と投稿文の下書きを作る */
 export function AnnouncementPanel({ p }: { p: Partner }) {
-  const { run, saving } = useAdmin()
+  const { run, saving, data } = useAdmin()
   const { byPartner } = useFormResponses()
   const applications = (byPartner.get(p.name) ?? []).filter((r) => r.form === "join")
   const [pick, setPick] = useState(0)
@@ -46,7 +46,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
 
   const build = () => {
     if (sections && !confirm("いまの下書き（直した内容を含む）を作り直しますか？")) return
-    setSections(buildAnnouncement({ name: p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite, noteUrl: String(p.progress["note記事"] || "") }))
+    setSections(buildAnnouncement({ name: p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite, noteUrl: String(p.progress["note記事"] || ""), text: data?.announceText }))
     setDocUrl("")
     // 招待リンクは団体ごとに違うので、入れたら次回のために保存しておく
     if (invite.trim() && invite.trim() !== savedInvite) {
