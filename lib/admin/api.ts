@@ -61,8 +61,9 @@ export async function startSession(cred: { token: string } | { ticket: string })
   }
 }
 
-export function fetchAdminData(): Promise<AdminData> {
-  return call<AdminData>({ action: "list" })
+/** 一覧を読む。fresh なら GAS のキャッシュ（フォームの回答・パートナー一覧）を使わず読み直す */
+export function fetchAdminData(fresh = false): Promise<AdminData> {
+  return call<AdminData>({ action: "list", fresh })
 }
 
 export type AdminAction =
@@ -85,4 +86,13 @@ export type AdminAction =
 
 export function postAction<T = unknown>(body: AdminAction): Promise<T> {
   return call<T>(body)
+}
+
+/** 保存後の一覧も一緒に返してもらう（GAS v2.6 以降。古い GAS なら listed が無く、結果だけが返る） */
+export type WithList = { listed: true; result: unknown; list: AdminData }
+
+export async function postActionWithList(body: AdminAction): Promise<WithList | { listed?: undefined; result: unknown }> {
+  const res = await call<unknown>({ ...body, withList: true })
+  if (res && typeof res === "object" && (res as WithList).listed === true) return res as WithList
+  return { result: res }
 }

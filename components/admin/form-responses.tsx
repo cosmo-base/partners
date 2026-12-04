@@ -115,6 +115,9 @@ export function FormsOverview() {
             ))}
           </ul>
         )}
+        {data.formsCachedAt && (
+          <p className="text-xs text-muted-foreground mt-3">{data.formsCachedAt} 時点の回答です（最大10分前）。新しい回答を見るには右上の「更新」を押してください。</p>
+        )}
         {missing.length > 0 && (
           <p className="text-xs text-muted-foreground mt-3">
             未設定のフォーム：{missing.map((k) => labelOf(k)).join("、")}（GAS のスクリプト プロパティに ID を入れると表示されます）

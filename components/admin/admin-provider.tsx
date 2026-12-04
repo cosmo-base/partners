@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
-import { fetchAdminData, getGasUrl, postAction, startSession, type AdminAction, type SessionResult } from "@/lib/admin/api"
+import { fetchAdminData, getGasUrl, postAction, postActionWithList, startSession, type AdminAction, type SessionResult, type WithList } from "@/lib/admin/api"
 import { AuthError, clearToken, decodeToken, getToken, getUser, saveLogin, takeTicket, type LoginUser } from "@/lib/admin/auth"
 import { buildPartners, type AdminData, type Partner } from "@/lib/admin/model"
 
@@ -17,7 +17,8 @@ type Ctx = {
   /** Google から受け取った ID トークンでログインする（GAS から7日もつセッションをもらう） */
   login: (token: string) => Promise<void>
   logout: () => void
-  reload: () => Promise<void>
+  /** fresh なら GAS のキャッシュを使わず読み直す */
+  reload: (fresh?: boolean) => Promise<void>
   /** 書き込みを順に実行し、終わったら1回だけ再読み込みする。失敗時は例外を投げる */
   run: (actions: AdminAction | AdminAction[]) => Promise<unknown[]>
   saving: boolean
@@ -55,7 +56,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     setError(message ?? null)
   }, [])
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (fresh = false) => {
     if (!getGasUrl()) {
       setConfigured(false)
       setLoading(false)
@@ -69,7 +70,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     setError(null)
     try {
       const started = performance.now()
-      const d = await fetchAdminData()
+      const d = await fetchAdminData(fresh)
       const clientMs = Math.round(performance.now() - started)
       setData({ ...d, clientMs })
       logTimings(clientMs, d.timings)
@@ -137,9 +138,25 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       const list = Array.isArray(actions) ? actions : [actions]
       const results: unknown[] = []
       try {
-        for (const a of list) results.push(await postAction(a))
+        // 最後の操作だけ、保存後の一覧も一緒にもらう（読み直しの呼び出しを省く）
+        let listed: WithList | null = null
+        for (const [i, a] of list.entries()) {
+          if (i < list.length - 1) {
+            results.push(await postAction(a))
+            continue
+          }
+          const started = performance.now()
+          const res = await postActionWithList(a)
+          results.push(res.result)
+          if (res.listed) {
+            listed = res
+            const clientMs = Math.round(performance.now() - started)
+            setData({ ...res.list, clientMs })
+            logTimings(clientMs, res.list.timings, "保存＋読み込み")
+          }
+        }
         setNotice({ kind: "ok", text: "シートに保存しました" })
-        await reload()
+        if (!listed) await reload()
         return results
       } catch (e) {
         const text = e instanceof Error ? e.message : String(e)
@@ -167,9 +184,9 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 }
 
 /** 読み込みにかかった時間をコンソールに出す（検証ツールのコンソールで見る） */
-function logTimings(clientMs: number, timings: { label: string; ms: number }[] = []) {
+function logTimings(clientMs: number, timings: { label: string; ms: number }[] = [], what = "読み込み") {
   const gas = timings.reduce((n, t) => n + t.ms, 0)
-  console.groupCollapsed(`[admin] 読み込み ${(clientMs / 1000).toFixed(1)}秒（GAS の処理 ${(gas / 1000).toFixed(1)}秒）`)
+  console.groupCollapsed(`[admin] ${what} ${(clientMs / 1000).toFixed(1)}秒（GAS の処理 ${(gas / 1000).toFixed(1)}秒）`)
   if (timings.length) console.table(timings.map((t) => ({ 処理: t.label, 秒: +(t.ms / 1000).toFixed(2) })))
   console.log(`GAS の処理以外（起動・通信・リダイレクト）：${((clientMs - gas) / 1000).toFixed(1)}秒`)
   console.groupEnd()
