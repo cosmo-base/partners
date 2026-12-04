@@ -19,8 +19,8 @@ ${ANNOUNCE_LINKS.memberForm}`
 export type AnnounceText = { sender: string; cbProfile: string }
 
 const MISSING_TEXT: AnnounceText = {
-  sender: "（差出人：GAS を 2.8.0 以降にすると入ります）",
-  cbProfile: "（運営・コミュニティの紹介：GAS を 2.8.0 以降にすると入ります）",
+  sender: "（差出人：GAS を 2.9.0 以降にすると「設定」で入れられます）",
+  cbProfile: "（運営・コミュニティの紹介：GAS を 2.9.0 以降にすると「設定」で入れられます）",
 }
 
 const HEADLINE = "＼🤝パートナーシップ締結のお知らせ🚀／"
