@@ -3,12 +3,12 @@
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useEffect, useState, type ReactNode } from "react"
-import { AlertTriangle, ArrowLeft, CalendarPlus, CheckCircle2, Circle, Clock, ShieldCheck } from "lucide-react"
+import { AlertTriangle, ArrowLeft, CalendarPlus, CheckCircle2, Circle, Clock, Loader2, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import type { AdminAction } from "@/lib/admin/api"
+import { fetchPartnerLogs, type AdminAction } from "@/lib/admin/api"
 import {
   ACTIVE_STAGES, CHECKLISTS, INTERNAL_CHECKS, POSTPONE_ALERT, PUBLISH_STEPS, REVIEW_RESULTS, STAGES, SUPERVISOR_LIMIT,
-  addDays, addMonths, formatJa, isOn, parseDate, toISODate, todayISO, type Partner,
+  addDays, addMonths, formatJa, isOn, parseDate, toISODate, todayISO, type LogEntry, type Partner,
 } from "@/lib/admin/model"
 import { additionalInfoMail, approvalMail, rejectionMail, reminderMail, type MailTemplate } from "@/lib/admin/templates"
 import { cn } from "@/lib/utils"
@@ -622,11 +622,7 @@ function Mails({ p }: { p: Partner }) {
         </label>
       )}
       {mail.key === "reminder" && p.postponeCount === 0 && <p className="text-xs text-muted-foreground mb-2">まだ延期していません。公表日を延ばすと、変更前後の日付が入ります。</p>}
-      {mail.key === "approval" && (
-        <p className="text-xs text-muted-foreground mb-2">
-          【Ohsumiの概要と案内URL】は書き換えてください。{p.needsSupervisor && <span className="text-primary">送る前に原稿・PDFの上長確認を得てください（担当5団体目まで）。</span>}
-        </p>
-      )}
+      {mail.key === "approval" && p.needsSupervisor && <p className="text-xs text-primary mb-2">送る前に原稿・PDFの上長確認を得てください（担当5団体目まで）。</p>}
       {mail.key === "rejection" && p.needsSupervisor && <p className="text-xs text-primary mb-2">送る前に上長の確認を得てください（担当5団体目まで）。</p>}
       <div className="rounded-lg border border-border bg-navy/60 p-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
@@ -767,12 +763,46 @@ function SalesFields({ p }: { p: Partner }) {
   )
 }
 
+const PARTNER_LOG_LIMIT = 30
+
 function History({ p }: { p: Partner }) {
   const { data, run, saving } = useAdmin()
   const [note, setNote] = useState("")
-  const logs = (data?.logs ?? []).filter((l) => l.団体名 === p.name)
+  // その団体の履歴は開いたときに別に取る（一覧には全体の最新100件しか無いため）。保存後の新しい履歴は一覧の分から足す
+  const [fetched, setFetched] = useState<{ name: string; logs: LogEntry[] | null } | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let alive = true
+    setFailed(false)
+    fetchPartnerLogs(p.name)
+      .then((logs) => alive && setFetched({ name: p.name, logs }))
+      .catch(() => alive && setFailed(true))
+    return () => {
+      alive = false
+    }
+  }, [p.name])
+  const loading = !failed && fetched?.name !== p.name
+  const recent = (data?.logs ?? []).filter((l) => l.団体名 === p.name)
+  const seen = new Set<string>()
+  const logs = [...recent, ...(fetched?.name === p.name ? (fetched.logs ?? []) : [])]
+    .filter((l) => {
+      const key = [l.日時, l.操作, l.内容, l.操作者].join("|")
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .sort((x, y) => y.日時.localeCompare(x.日時))
+    .slice(0, PARTNER_LOG_LIMIT)
   return (
-    <Panel title="対応履歴" aside={<span className="text-xs text-muted-foreground">{logs.length}件</span>}>
+    <Panel
+      title="対応履歴"
+      aside={
+        <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
+          {loading && <Loader2 className="w-3 h-3 animate-spin" />}
+          {logs.length}件{logs.length >= PARTNER_LOG_LIMIT && `（最新${PARTNER_LOG_LIMIT}件）`}
+        </span>
+      }
+    >
       <form
         className="flex gap-2 mb-3"
         onSubmit={async (e) => {
@@ -790,8 +820,9 @@ function History({ p }: { p: Partner }) {
           追加
         </Button>
       </form>
+      {failed && <p className="text-xs text-cream mb-2">この団体の過去の履歴を読めませんでした（全体の最新100件にある分だけ出しています）。</p>}
       {logs.length === 0 ? (
-        <p className="text-sm text-muted-foreground">まだ履歴はありません。</p>
+        <p className="text-sm text-muted-foreground">{loading ? "履歴を読み込んでいます…" : "まだ履歴はありません。"}</p>
       ) : (
         <ol className="space-y-2.5 max-h-96 overflow-y-auto">
           {logs.map((l, i) => (

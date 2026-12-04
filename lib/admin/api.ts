@@ -1,6 +1,6 @@
 import { ADMIN_GAS_URL } from "@/lib/config"
 import { AuthError, credentialField, getToken } from "./auth"
-import type { AdminData } from "./model"
+import type { AdminData, LogEntry } from "./model"
 
 const STORAGE_KEY = "cb-admin-gas-url"
 
@@ -86,6 +86,16 @@ export type AdminAction =
 
 export function postAction<T = unknown>(body: AdminAction): Promise<T> {
   return call<T>(body)
+}
+
+/** その団体の対応履歴（最新30件・新しい順。GAS v2.8 以降）。古い GAS なら null */
+export async function fetchPartnerLogs(name: string): Promise<LogEntry[] | null> {
+  try {
+    return (await call<{ logs: LogEntry[] }>({ action: "partnerLogs", name })).logs
+  } catch (e) {
+    if (!(e instanceof AuthError) && e instanceof Error && e.message.startsWith("不明な操作です")) return null
+    throw e
+  }
 }
 
 /** 保存後の一覧も一緒に返してもらう（GAS v2.6 以降。古い GAS なら listed が無く、結果だけが返る） */

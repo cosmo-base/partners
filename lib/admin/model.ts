@@ -37,6 +37,8 @@ export type AdminData = {
   timings?: { label: string; ms: number }[]
   /** フォームの回答を GAS のキャッシュから出したとき、読んだ時刻（HH:mm。GAS v2.6 以降） */
   formsCachedAt?: string
+  /** 確認文書の差出人・投稿文の運営紹介（GAS v2.8 以降） */
+  announceText?: { sender: string; cbProfile: string }
   /** 画面で測った、読み込み全体の時間（ミリ秒。GAS からは来ない） */
   clientMs?: number
 }
