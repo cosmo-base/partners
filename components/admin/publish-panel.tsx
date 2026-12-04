@@ -68,7 +68,7 @@ function NoteStep({ p }: { p: Partner }) {
       <p className="text-sm text-muted-foreground mb-2">note から公開し、公開した記事の URL を記録します（パートナー一覧の newsLink、FSIF の X の投稿文に入ります）。</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant="outline" size="sm">
-          <a href="https://note.com/" target="_blank" rel="noopener noreferrer">
+          <a href={LINKS.note} target="_blank" rel="noopener noreferrer">
             note を開く <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </Button>

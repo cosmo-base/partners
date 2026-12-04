@@ -52,6 +52,8 @@ export const LINKS = {
   manageSheet: "https://docs.google.com/spreadsheets/d/1Nbq6rD_PfF1-KdIXqlq4wCVPA6SWITvDroO5eKe42Q4/edit",
   /** FSIF の広報ツール（HP ニュース・X・Instagram・Discord） */
   kouhou: "https://admin.fsif.jp/kouhou/dashboard/",
+  /** Cosmo Base の note */
+  note: "https://note.com/cosmobase",
 } as const
 
 // アップロードの上限（MB）
