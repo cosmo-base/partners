@@ -83,6 +83,8 @@ export type AdminAction =
   | { action: "addPartnerListRow"; name: string; row: Record<string, string> }
   | { action: "makeLogoPng"; name: string; id: string; logoUrls: string[] }
   | { action: "pushToGitHub"; name: string; target: string; id?: string; overwrite?: boolean }
+  /** /admin の「設定」を変える（GAS v2.9 以降）。values：{ 項目: 値 } */
+  | { action: "setSettings"; values: Record<string, string> }
 
 export function postAction<T = unknown>(body: AdminAction): Promise<T> {
   return call<T>(body)
