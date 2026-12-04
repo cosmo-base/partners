@@ -16,7 +16,7 @@ export function LogList() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold">対応履歴</h1>
-        <p className="text-sm text-muted-foreground mt-1">admin からの操作と、手で残したメモの記録です（新しい順・最大1000件）。</p>
+        <p className="text-sm text-muted-foreground mt-1">admin からの操作と、手で残したメモの記録です（新しい順・最新100件。それより前は管理シートの admin_履歴 タブで見られます）。</p>
       </div>
       <Panel aside={<span className="text-xs text-muted-foreground">{logs.length}件</span>} title="すべての団体">
         <div className="relative mb-4">
