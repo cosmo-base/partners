@@ -46,6 +46,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </nav>
           <div className="ml-auto flex items-center gap-2 pr-2 sm:pr-0">
             <span className="hidden md:inline text-xs text-muted-foreground">{data ? `取得 ${data.fetchedAt}${data.version ? `・GAS v${data.version}` : ""}` : ""}</span>
+            {data?.clientMs != null && (
+              <span className="hidden md:inline text-xs text-muted-foreground cursor-help" title={timingTitle(data.clientMs, data.timings)}>
+                読み込み {(data.clientMs / 1000).toFixed(1)}秒
+              </span>
+            )}
             <Button variant="outline" size="sm" onClick={() => reload()} disabled={loading || saving || !configured || !user} aria-label="再読み込み">
               <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
               <span className="hidden sm:inline">更新</span>
@@ -256,4 +261,15 @@ function SetupPanel() {
       </form>
     </div>
   )
+}
+
+/** 読み込み時間の内訳（ヘッダーの秒数にマウスを乗せると出る） */
+function timingTitle(clientMs: number, timings: { label: string; ms: number }[] = []) {
+  const gas = timings.reduce((n, t) => n + t.ms, 0)
+  const sec = (ms: number) => `${(ms / 1000).toFixed(1)}秒`
+  return [
+    `読み込み全体：${sec(clientMs)}`,
+    ...timings.map((t) => `・${t.label}：${sec(t.ms)}`),
+    timings.length ? `・GAS の処理以外（起動・通信）：${sec(clientMs - gas)}` : "（GAS を 2.5.1 以降にすると内訳が出ます）",
+  ].join("\n")
 }

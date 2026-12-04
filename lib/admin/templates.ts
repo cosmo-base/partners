@@ -1,5 +1,5 @@
 import { LINKS } from "@/lib/config"
-import { ANNOUNCE_LINKS } from "./announcement"
+import { ANNOUNCE_LINKS, PARTNER_PAGE_GUIDE } from "./announcement"
 import { addDays, formatJa, parseDate } from "./model"
 
 // パートナー連携マニュアル v3.0 p.11・12・20 の文面例と、p.14・18 の項目から作った承認通知・原稿確認依頼
@@ -96,6 +96,7 @@ export function approvalMail(name: string, signDate: string, publishDate: string
 
 ■ パートナー団体専用ページ
 ${ANNOUNCE_LINKS.partnerPage}
+${PARTNER_PAGE_GUIDE}
 
 ■ 貴団体経由のDiscord招待リンク
 ${discordInvite.trim() || "【招待リンク】"}

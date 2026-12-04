@@ -6,7 +6,14 @@ import { formatJa } from "./model"
 /** 確認文書に載せるリンク（Discord の招待リンクは団体ごとに違うので入力してもらう） */
 export const ANNOUNCE_LINKS = {
   partnerPage: "https://partners.cosmobase.fsif.jp/",
+  /** Discord のパートナー限定チャンネルへの申請 */
+  memberForm: "https://partners.cosmobase.fsif.jp/member/",
 } as const
+
+/** パートナー団体専用ページの案内（確認文書・承認メールで同じ文を使う） */
+export const PARTNER_PAGE_GUIDE = `ロゴのダウンロード、掲載情報の修正、イベント登壇・PRの申請、Cosmo Base Library への資料の格納はこちらから行えます。
+Discord に参加された方は、下記から申請いただくとパートナー限定チャンネルにご招待します（団体の皆さまでお申し込みいただけます）。
+${ANNOUNCE_LINKS.memberForm}`
 
 /** 確認文書の差出人 */
 const SENDER = "未来宇宙産業フォーラム\n眞鍋和士"
@@ -138,6 +145,7 @@ ${CB_PROFILE}`)
 
 パートナー団体専用ページ
 ${ANNOUNCE_LINKS.partnerPage}
+${PARTNER_PAGE_GUIDE}
 
 パートナー団体経由の招待リンク
 ${discordInvite.trim() || "（招待リンク）"}

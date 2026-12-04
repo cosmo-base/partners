@@ -68,7 +68,11 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     setLoading(true)
     setError(null)
     try {
-      setData(await fetchAdminData())
+      const started = performance.now()
+      const d = await fetchAdminData()
+      const clientMs = Math.round(performance.now() - started)
+      setData({ ...d, clientMs })
+      logTimings(clientMs, d.timings)
     } catch (e) {
       if (e instanceof AuthError) return signOut(e.message)
       setError(e instanceof Error ? e.message : String(e))
@@ -160,4 +164,13 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       {children}
     </AdminContext.Provider>
   )
+}
+
+/** 読み込みにかかった時間をコンソールに出す（検証ツールのコンソールで見る） */
+function logTimings(clientMs: number, timings: { label: string; ms: number }[] = []) {
+  const gas = timings.reduce((n, t) => n + t.ms, 0)
+  console.groupCollapsed(`[admin] 読み込み ${(clientMs / 1000).toFixed(1)}秒（GAS の処理 ${(gas / 1000).toFixed(1)}秒）`)
+  if (timings.length) console.table(timings.map((t) => ({ 処理: t.label, 秒: +(t.ms / 1000).toFixed(2) })))
+  console.log(`GAS の処理以外（起動・通信・リダイレクト）：${((clientMs - gas) / 1000).toFixed(1)}秒`)
+  console.groupEnd()
 }
