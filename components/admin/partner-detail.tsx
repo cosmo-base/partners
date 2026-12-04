@@ -260,12 +260,11 @@ function NextAction({ p }: { p: Partner }) {
         <>
           <Steps
             items={[
-              "パートナー情報（団体名・ロゴ・URL・紹介文・締結日・公表予定日）をKodamaに入力する",
-              "Kodamaで各媒体の原稿（HP・note・SNS・Discord）を作る",
-              "Kodamaで紹介画像（横長・縦長）を作る",
-              "Kodamaで確認用PDFを作り、誤字・リンク・日付・画像を確認する",
+              "下の「締結の確認・投稿文」で、団体フォルダを用意し、締結画像①②（横長・縦長）を作る",
+              "締結日・公表日・Discord 招待リンクを入れて下書きを作り、各媒体の原稿を直す",
+              "Google ドキュメントにして、誤字・リンク・日付・画像を確認する",
               "上長に確認してもらう（担当5団体目まで）",
-              "Kodamaの確認依頼メールテンプレートでPDFを先方に送る",
+              "ドキュメントを PDF にして、「承認通知・原稿確認依頼」メール（下の「メール文面」）で先方に送る",
             ]}
           />
           <InternalChecks p={p} columns={["画像作成", "投稿文作成&送付"]} />
@@ -295,7 +294,7 @@ function NextAction({ p }: { p: Partner }) {
           <p className="text-sm text-muted-foreground">
             公表予定日：<span className="text-foreground font-bold">{formatJa(p.plannedPublish)}</span>。HP・noteを先に公開し、SNSに記事URLを載せます。すべて同じ日に公表します。
           </p>
-          <p className="text-xs text-muted-foreground">下の「公表当日の作業」と「公表前の最終チェック」を進めてください。</p>
+          <p className="text-xs text-muted-foreground">下の「公表の作業」「情報公開タブ」と、担当者用チェックリストの「公表前の最終チェック」を進めてください。</p>
           <Button
             disabled={saving}
             onClick={() => {
@@ -376,7 +375,9 @@ function ContractStep({ p }: { p: Partner }) {
   const over = !!(limit && planned && planned > limit)
   return (
     <>
-      <p className="text-sm">Kodamaの承認メールで締結を連絡し、公表日を提案します。送る前に次の内容が入っているか確認してください。</p>
+      <p className="text-sm">
+        締結を連絡し、公表日を提案します。原稿ができていれば「承認通知・原稿確認依頼」メール（下の「メール文面」・PDF 添付）でまとめて連絡できます。送る前に次の内容が入っているか確認してください。
+      </p>
       <ul className="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <li>・締結日（＝申請日 {formatJa(p.appliedAt, false)}）</li>
         <li>・Discord：団体ごとの個別招待URL</li>
@@ -421,7 +422,7 @@ function ProofStep({ p, supervisor }: { p: Partner; supervisor: ReactNode }) {
           <Steps
             items={[
               "修正内容と該当箇所を確認する",
-              "Kodamaで原稿を修正し、SNS文面・画像にも同じ誤りがないか確認する",
+              "「締結の確認・投稿文」で原稿を直してドキュメントを作り直し、SNS文面・画像にも同じ誤りがないか確認する",
               "上長に確認してもらう（担当5団体目まで）",
               "確認後、修正版を先方に送る",
             ]}

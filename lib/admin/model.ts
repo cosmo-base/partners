@@ -33,16 +33,12 @@ export type AdminData = {
   partnerList?: PartnerListInfo
   /** 画像をコミットできる GitHub の置き場所（GAS v2.5 以降）。ready：トークンが設定済み */
   githubTargets?: GitHubTarget[]
-  /** GAS の中で何にどれだけかかったか（GAS v2.5.1 以降） */
-  timings?: { label: string; ms: number }[]
   /** フォームの回答を GAS のキャッシュから出したとき、読んだ時刻（HH:mm。GAS v2.6 以降） */
   formsCachedAt?: string
   /** /admin の「設定」で変えられる項目（管理シートの admin_設定 タブ。GAS v2.9 以降） */
   settings?: { key: string; value: string; note: string }[]
   /** 確認文書の差出人・投稿文の運営紹介（GAS v2.8 以降） */
   announceText?: { sender: string; cbProfile: string }
-  /** 画面で測った、読み込み全体の時間（ミリ秒。GAS からは来ない） */
-  clientMs?: number
 }
 
 export type GitHubTarget = { key: string; label: string; repo: string; path: string; ready: boolean }
@@ -348,18 +344,20 @@ export function buildPartners(data: AdminData, now = new Date()): Partner[] {
 
 /* ─────────── チェックリスト（マニュアル p.21・p.24） ─────────── */
 
+// マニュアル p.24 をもとに、/admin で作る今の手順に合わせたもの（Kodama の工程は /admin の機能に置き換え）。
+// key はチェックの保存に使うので、意味が変わらない項目は変えない
 export const CHECKLISTS: { title: string; page: string; items: { key: string; label: string; supervisor?: boolean }[] }[] = [
   {
     title: "受付〜締結",
     page: "p.24",
     items: [
-      { key: "basic", label: "基本情報（団体名・連絡先・紹介文・URL・ロゴ）を確認" },
+      { key: "basic", label: "フォームの回答で基本情報（団体名・連絡先・紹介文・URL・ロゴ）を確認" },
       { key: "activity", label: "基本情報をもとに活動の有無（過去1年以内）を確認" },
-      { key: "missing", label: "不足があれば連絡し、再申請を依頼" },
-      { key: "registered", label: "管理シートに登録" },
+      { key: "missing", label: "不足があれば「追加情報の確認」メールで再申請を依頼" },
+      { key: "registered", label: "申請を受け付けて管理シートに登録" },
       { key: "reviewed", label: "審査（受付から1週間以内）" },
       { key: "reviewSupervisor", label: "上長確認（担当5団体目まで）", supervisor: true },
-      { key: "resultMail", label: "Kodamaの承認メール／不承認メールを送信" },
+      { key: "resultMail", label: "承認なら締結を連絡、不承認なら「不承認」メールを送信" },
       { key: "proposeDate", label: "公表日（申請から1カ月以内）を提案" },
     ],
   },
@@ -367,13 +365,14 @@ export const CHECKLISTS: { title: string; page: string; items: { key: string; la
     title: "制作〜公表",
     page: "p.24",
     items: [
-      { key: "kodamaInput", label: "パートナー情報をKodamaに入力" },
-      { key: "kodamaMake", label: "Kodamaで原稿・画像・確認用PDFを作成" },
+      { key: "discordInvite", label: "団体ごとの Discord 招待リンクを発行して入力" },
+      { key: "folderImages", label: "団体フォルダを用意し、締結画像①②を作成" },
+      { key: "draftDoc", label: "「締結の確認・投稿文」で下書きを直し、Google ドキュメントにして誤字・リンク・日付・画像を確認" },
       { key: "draftSupervisor", label: "上長確認（担当5団体目まで）", supervisor: true },
-      { key: "pdfSent", label: "確認用PDFを先方に送付" },
+      { key: "pdfSent", label: "ドキュメントを PDF にして「承認通知・原稿確認依頼」メールで送付" },
       { key: "approved", label: "HP・note原稿の承認を受領" },
-      { key: "shareTime", label: "各媒体の担当に公開時刻を共有" },
-      { key: "publishAll", label: "全媒体を同日に公開し、表示を確認" },
+      { key: "shareTime", label: "各媒体の担当（HP は広報部）に公開時刻を共有" },
+      { key: "publishAll", label: "「公表の作業」で全媒体を同日に公開し、表示を確認" },
       { key: "sheetUpdated", label: "管理シートのチェック・連絡状況を更新" },
     ],
   },
@@ -384,7 +383,7 @@ export const CHECKLISTS: { title: string; page: string; items: { key: string; la
       { key: "final_approval", label: "HP・note原稿の承認を期限までに受け取っている" },
       { key: "final_basic", label: "団体名・ロゴ・URL・締結日が正しい" },
       { key: "final_links", label: "すべての媒体の内容とリンクが一致している" },
-      { key: "final_images", label: "画像は横長・縦長の両方を確認した" },
+      { key: "final_images", label: "画像は横長（①）・縦長（②）の両方を確認した" },
       { key: "final_owners", label: "各媒体の公開担当と公開時刻を共有した" },
       { key: "final_sheet", label: "公開日・内部手続きのチェックが最新になっている" },
     ],

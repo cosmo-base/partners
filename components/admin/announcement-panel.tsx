@@ -23,20 +23,27 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
   const [sections, setSections] = useState<AnnounceSection[] | null>(null)
   const [docUrl, setDocUrl] = useState("")
   const savedDoc = String(p.progress["確認文書"] || "")
-  const folderUrl = String(p.progress["団体フォルダ"] || "")
+  // 用意した直後は結果の URL を使う（一覧の読み直しを待たずにボタンを切り替える）
+  const [madeFolder, setMadeFolder] = useState("")
+  const folderUrl = String(p.progress["団体フォルダ"] || "") || madeFolder
   const images = [
-    { label: "①", url: String(p.progress["締結画像"] || "") },
-    { label: "②", url: String(p.progress["締結画像②"] || "") },
-  ].filter((x) => x.url)
-  const [busy, setBusy] = useState<"" | "folder" | "image">("")
+    { label: "①" as const, url: String(p.progress["締結画像"] || "") },
+    { label: "②" as const, url: String(p.progress["締結画像②"] || "") },
+  ]
+  const [busy, setBusy] = useState<"" | "folder" | "①" | "②">("")
   const application = applications[pick]
   const logoUrls = (application?.fields["ロゴ画像URL"] ?? "").split(/\s+/).filter((u) => /^https?:\/\//.test(u))
 
   /** フォルダ・画像を作る。できたもののリンクは再読み込み後の admin_進捗 から出す */
-  const act = async (kind: "folder" | "image") => {
+  // 画像は①②を1枚ずつ作る（両方を1回で作ると GAS の時間制限を超えることがある）
+  const act = async (kind: "folder" | "①" | "②") => {
     setBusy(kind)
     try {
-      await run(kind === "folder" ? { action: "ensurePartnerFolder", name: p.name } : { action: "makeAnnounceImage", name: p.name, logoUrls })
+      const [res] = (await run(
+        kind === "folder" ? { action: "ensurePartnerFolder", name: p.name, logoUrls } : { action: "makeAnnounceImage", name: p.name, logoUrls, which: kind },
+      )) as { url?: string; logoErrors?: string[] }[]
+      if (kind === "folder" && res?.url) setMadeFolder(res.url)
+      if (res?.logoErrors?.length) alert(`ロゴを保存できませんでした：\n${res.logoErrors.join("\n")}`)
     } catch {
       // 通知に出る
     } finally {
@@ -97,19 +104,23 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
             団体フォルダを用意
           </Button>
         )}
-        <Button variant="outline" size="sm" disabled={saving || logoUrls.length === 0} onClick={() => act("image")}>
-          {busy === "image" ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
-          {images.length ? "締結画像を作り直す" : "締結画像を作る"}
-        </Button>
         {images.map((img) => (
-          <a key={img.label} href={img.url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline inline-flex items-center gap-1">
-            締結画像{img.label} <ExternalLink className="w-3 h-3" />
-          </a>
+          <span key={img.label} className="inline-flex items-center gap-2">
+            <Button variant="outline" size="sm" disabled={saving || logoUrls.length === 0} onClick={() => act(img.label)}>
+              {busy === img.label ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
+              {img.url ? `締結画像${img.label}を作り直す` : `締結画像${img.label}を作る`}
+            </Button>
+            {img.url && (
+              <a href={img.url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline inline-flex items-center gap-1">
+                締結画像{img.label} <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+          </span>
         ))}
         <span className="text-xs text-muted-foreground w-full">
           {logoUrls.length === 0
             ? "申請にロゴ画像URLが無いため、締結画像は作れません。"
-            : "雛形のスライドに申請のロゴを差し込み、締結画像①（X・HP・note 用）と②（Instagram 用）を団体フォルダに PNG で保存します（スライドも残るので手直しできます）。"}
+            : `${folderUrl ? "" : "「団体フォルダを用意」で、フォルダを作り（すでにあればそれを使い）、申請のロゴをダウンロードして保存します。"}締結画像は、雛形のスライドに申請のロゴを差し込み、①（X・HP・note 用）と②（Instagram 用）を団体フォルダに PNG で保存します（スライドも残るので手直しできます）。`}
         </span>
       </div>
 
