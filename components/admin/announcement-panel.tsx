@@ -46,7 +46,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
 
   const build = () => {
     if (sections && !confirm("いまの下書き（直した内容を含む）を作り直しますか？")) return
-    setSections(buildAnnouncement({ name: p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite }))
+    setSections(buildAnnouncement({ name: p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite, noteUrl: String(p.progress["note記事"] || "") }))
     setDocUrl("")
     // 招待リンクは団体ごとに違うので、入れたら次回のために保存しておく
     if (invite.trim() && invite.trim() !== savedInvite) {

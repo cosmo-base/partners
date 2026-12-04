@@ -43,13 +43,17 @@ export const ADMIN_GAS_URL = process.env.NEXT_PUBLIC_ADMIN_GAS_URL ?? ""
 export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? ""
 
 /** この画面が前提とする GAS のバージョン（GAS がこれより古いか、メジャーが違うと /admin に警告が出る） */
-export const ADMIN_GAS_VERSION = "2.4.0"
+export const ADMIN_GAS_VERSION = "2.5.0"
 
 export const LINKS = {
   partnerList: "https://cosmobase.fsif.jp/partners",
   inquiry: "https://cb-member.fsif.jp/CBMD/inquiry/",
   joinForm: "https://cb-member.fsif.jp/partner/join/",
   manageSheet: "https://docs.google.com/spreadsheets/d/1Nbq6rD_PfF1-KdIXqlq4wCVPA6SWITvDroO5eKe42Q4/edit",
+  /** FSIF の広報ツール（HP ニュース・X・Instagram・Discord） */
+  kouhou: "https://admin.fsif.jp/kouhou/dashboard/",
+  /** Cosmo Base の note */
+  note: "https://note.com/cosmobase",
 } as const
 
 // アップロードの上限（MB）

@@ -35,12 +35,14 @@ export type AnnounceInput = {
   publishDate: string
   /** この団体経由の Discord 招待リンク */
   discordInvite: string
+  /** 公開した note の記事 URL（まだなら空） */
+  noteUrl?: string
 }
 
 export type AnnounceSection = { id: string; heading: string; text: string; /** X の投稿など、文字数を気にするもの */ limit?: number }
 
 /** 見出しの表記ゆれ（申請と修正フォームで違う）を吸収して値を取る */
-function pick(fields: Record<string, string>, ...keys: string[]): string {
+export function pick(fields: Record<string, string>, ...keys: string[]): string {
   const norm = (s: string) => s.normalize("NFKC").replace(/\s/g, "")
   const entries = Object.entries(fields).map(([k, v]) => [norm(k), v] as const)
   for (const key of keys) {
@@ -57,7 +59,7 @@ export function shortName(name: string) {
 }
 
 /** https://x.com/keio_LYNCS → @keio_LYNCS */
-function handleOf(url: string, hosts: RegExp): string {
+export function handleOf(url: string, hosts: RegExp): string {
   const m = url.match(new RegExp(`^https?://(?:www\\.)?(?:${hosts.source})/@?([\\w.]+)`, "i"))
   return m ? `@${m[1]}` : ""
 }
@@ -72,7 +74,7 @@ function tidy(text: string) {
   return text.replace(/\n{3,}/g, "\n\n").trim()
 }
 
-export function buildAnnouncement({ name, fields, signDate, publishDate, discordInvite }: AnnounceInput): AnnounceSection[] {
+export function buildAnnouncement({ name, fields, signDate, publishDate, discordInvite, noteUrl }: AnnounceInput): AnnounceSection[] {
   const short = shortName(name)
   const tag = `#${short.normalize("NFKC").replace(/[\s・()（）「」]/g, "")}`
   const furigana = pick(fields, "ふりがな")
@@ -184,7 +186,7 @@ ${hashtags()}`),
 FSIF が運営する宇宙コミュニティー「Cosmo Base」は、「${withHandle(xHandle)}」様とパートナーシップを締結いたしました✨
 
 詳細はこちら
-（note のリンク）`),
+${noteUrl?.trim() || "（note のリンク）"}`),
     },
     {
       id: "fsif_instagram",

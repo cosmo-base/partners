@@ -79,6 +79,9 @@ export type AdminAction =
   | { action: "ensurePartnerFolder"; name: string }
   /** 締結告知画像①②を雛形から作る（GAS v2.4 以降） → { folderUrl, images: [{ label, slidesUrl, imageUrl }] } */
   | { action: "makeAnnounceImage"; name: string; logoUrls: string[] }
+  | { action: "addPartnerListRow"; name: string; row: Record<string, string> }
+  | { action: "makeLogoPng"; name: string; id: string; logoUrls: string[] }
+  | { action: "pushToGitHub"; name: string; target: string; id?: string; overwrite?: boolean }
 
 export function postAction<T = unknown>(body: AdminAction): Promise<T> {
   return call<T>(body)
