@@ -33,6 +33,10 @@ export type AdminData = {
   partnerList?: PartnerListInfo
   /** 画像をコミットできる GitHub の置き場所（GAS v2.5 以降）。ready：トークンが設定済み */
   githubTargets?: GitHubTarget[]
+  /** GAS の中で何にどれだけかかったか（GAS v2.5.1 以降） */
+  timings?: { label: string; ms: number }[]
+  /** 画面で測った、読み込み全体の時間（ミリ秒。GAS からは来ない） */
+  clientMs?: number
 }
 
 export type GitHubTarget = { key: string; label: string; repo: string; path: string; ready: boolean }
