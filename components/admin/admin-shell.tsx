@@ -16,6 +16,7 @@ import { inputClass } from "./ui"
 const NAV = [
   { href: "/admin/", label: "ダッシュボード" },
   { href: "/admin/logs/", label: "対応履歴" },
+  { href: "/admin/settings/", label: "設定" },
 ]
 
 export function AdminShell({ children }: { children: ReactNode }) {
