@@ -1,9 +1,10 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
-import { ExternalLink, Github, ImageIcon, ListPlus, Loader2, Megaphone, Save, Wand2 } from "lucide-react"
+import { ExternalLink, Github, ImageIcon, ListPlus, Loader2, Megaphone, Pencil, Save, Wand2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { LINKS } from "@/lib/config"
+import { fetchPartnerListRow } from "@/lib/admin/api"
 import type { Partner } from "@/lib/admin/model"
 import {
   ID_PATTERN, LONG_COLUMNS, PARTNER_LIST_COLUMNS, PARTNER_TYPES,
@@ -118,7 +119,7 @@ function PartnerListStep({ p, fields, initialId, hasApplication }: { p: Partner;
     <Step n={2} title="FSIF・CB HP のパートナー一覧に追加" aside={listed ? <Tag tone="sky">掲載済み（{listed.id}）</Tag> : null}>
       {info.error && <p className="text-xs text-destructive mb-2">{info.error}</p>}
       {listed ? (
-        <p className="text-sm text-muted-foreground">パートナー一覧（{info.sheet}）に id「{listed.id}」で載っています。直すときはスプレッドシートで直接直してください。</p>
+        <EditListedRow p={p} id={listed.id} sheet={info.sheet ?? ""} headers={info.headers} />
       ) : (
         <>
           {!hasApplication && <p className="text-xs text-cream mb-2">パートナー申請の回答が見つからないため、団体名と下で入れた項目以外は空欄になります。</p>}
@@ -196,6 +197,84 @@ function PartnerListStep({ p, fields, initialId, hasApplication }: { p: Partner;
         </>
       )}
     </Step>
+  )
+}
+
+/** 掲載済みの行を読み込んで直す。変えたセルだけ書き換える */
+function EditListedRow({ p, id, sheet, headers }: { p: Partner; id: string; sheet: string; headers: string[] }) {
+  const { run, saving } = useAdmin()
+  const [orig, setOrig] = useState<Record<string, string> | null>(null)
+  const [row, setRow] = useState<Record<string, string>>({})
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
+  const columns = headers.filter(Boolean)
+  const changed = orig ? columns.filter((c) => (row[c] ?? "") !== (orig[c] ?? "")) : []
+
+  const open = async () => {
+    setLoading(true)
+    setError("")
+    try {
+      const r = await fetchPartnerListRow(id)
+      setOrig(r)
+      setRow(r)
+    } catch (e) {
+      setError(e instanceof Error && e.message.startsWith("不明な操作です") ? "GAS を 3.1.0 以降にすると、ここで直せます。" : e instanceof Error ? e.message : String(e))
+    } finally {
+      setLoading(false)
+    }
+  }
+  const save = () => {
+    if (!orig || !changed.length) return
+    if (changed.includes("id") && !ID_PATTERN.test((row.id ?? "").trim())) return alert("id は半角英数字・-・_・. だけにしてください（ロゴのファイル名になります）")
+    const values = Object.fromEntries(changed.map((c) => [c, c === "id" ? row[c].trim() : row[c]]))
+    run({ action: "updatePartnerListRow", name: p.name, id, row: values })
+      .then(() => setOrig(null))
+      .catch(() => {})
+  }
+
+  if (!orig) {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-muted-foreground">パートナー一覧（{sheet}）に id「{id}」で載っています。</p>
+        <Button size="sm" variant="outline" disabled={loading} onClick={open}>
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Pencil className="w-4 h-4" />} 載っている内容を直す
+        </Button>
+        {error && <p className="text-xs text-destructive">{error}</p>}
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">パートナー一覧（{sheet}）の id「{id}」の行です。変えた欄だけスプレッドシートに書き込みます{changed.includes("id") ? "（id を変えたら、GitHub のロゴ id.png も作り直してください）" : ""}。</p>
+      <dl className="grid gap-x-3 gap-y-2 sm:grid-cols-[10rem_minmax(0,1fr)] text-sm">
+        {columns.map((c) => (
+          <div key={c} className="contents">
+            <dt className={cn("text-xs sm:pt-2", changed.includes(c) ? "text-primary font-bold" : "text-muted-foreground")}>{c}</dt>
+            <dd>
+              {(LONG_COLUMNS as readonly string[]).includes(c) ? (
+                <textarea
+                  className={cn(inputClass, "h-auto min-h-16 py-2 resize-y")}
+                  rows={Math.min(8, Math.max(2, Math.ceil((row[c] ?? "").length / 40)))}
+                  value={row[c] ?? ""}
+                  onChange={(e) => setRow({ ...row, [c]: e.target.value })}
+                />
+              ) : (
+                <input className={inputClass} value={row[c] ?? ""} onChange={(e) => setRow({ ...row, [c]: e.target.value })} />
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" onClick={save} disabled={saving || !changed.length || !(row.id ?? "").trim() || !(row.name ?? "").trim()}>
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          {changed.length ? `変更を保存（${changed.length}項目）` : "変更はありません"}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={saving} onClick={() => setOrig(null)}>
+          <X className="w-4 h-4" /> やめる
+        </Button>
+      </div>
+    </div>
   )
 }
 

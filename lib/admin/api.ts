@@ -76,11 +76,14 @@ export type AdminAction =
   | { action: "addNote"; name: string; detail: string; kind?: string }
   /** 「パートナー締結に関する確認」を Google ドキュメントにする（GAS v2.3 以降） → { url } */
   | { action: "createConfirmDoc"; name: string; title: string; blocks: { heading: string; text: string }[] }
-  /** 団体の Drive フォルダを用意する（GAS v2.4 以降） → { url } */
-  | { action: "ensurePartnerFolder"; name: string }
+  /** 団体の Drive フォルダを用意し、申請のロゴをダウンロードして保存する → { url, logos, logoErrors } */
+  | { action: "ensurePartnerFolder"; name: string; logoUrls?: string[] }
   /** 締結告知画像①②を雛形から作る（GAS v2.4 以降） → { folderUrl, images: [{ label, slidesUrl, imageUrl }] } */
-  | { action: "makeAnnounceImage"; name: string; logoUrls: string[] }
+  /** which：①か②の1枚だけ作る（両方を1回で作ると GAS の時間制限を超えることがある） */
+  | { action: "makeAnnounceImage"; name: string; logoUrls: string[]; which?: "①" | "②" }
   | { action: "addPartnerListRow"; name: string; row: Record<string, string> }
+  /** パートナー一覧の掲載済みの行（id で探す）の、送った見出しのセルを書き換える（GAS v3.1 以降） */
+  | { action: "updatePartnerListRow"; name: string; id: string; row: Record<string, string> }
   | { action: "makeLogoPng"; name: string; id: string; logoUrls: string[] }
   | { action: "pushToGitHub"; name: string; target: string; id?: string; overwrite?: boolean }
   /** /admin の「設定」を変える（GAS v2.9 以降）。values：{ 項目: 値 } */
@@ -98,6 +101,11 @@ export async function fetchPartnerLogs(name: string): Promise<LogEntry[] | null>
     if (!(e instanceof AuthError) && e instanceof Error && e.message.startsWith("不明な操作です")) return null
     throw e
   }
+}
+
+/** パートナー一覧の掲載済みの行を読む（GAS v3.1 以降） */
+export async function fetchPartnerListRow(id: string): Promise<Record<string, string>> {
+  return (await call<{ id: string; row: Record<string, string> }>({ action: "getPartnerListRow", id })).row
 }
 
 /** 保存後の一覧も一緒に返してもらう（GAS v2.6 以降。古い GAS なら listed が無く、結果だけが返る） */

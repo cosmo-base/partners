@@ -69,11 +69,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     setLoading(true)
     setError(null)
     try {
-      const started = performance.now()
-      const d = await fetchAdminData(fresh)
-      const clientMs = Math.round(performance.now() - started)
-      setData({ ...d, clientMs })
-      logTimings(clientMs, d.timings)
+      setData(await fetchAdminData(fresh))
     } catch (e) {
       if (e instanceof AuthError) return signOut(e.message)
       setError(e instanceof Error ? e.message : String(e))
@@ -145,14 +141,11 @@ export function AdminProvider({ children }: { children: ReactNode }) {
             results.push(await postAction(a))
             continue
           }
-          const started = performance.now()
           const res = await postActionWithList(a)
           results.push(res.result)
           if (res.listed) {
             listed = res
-            const clientMs = Math.round(performance.now() - started)
-            setData({ ...res.list, clientMs })
-            logTimings(clientMs, res.list.timings, "保存＋読み込み")
+            setData(res.list)
           }
         }
         setNotice({ kind: "ok", text: "シートに保存しました" })
@@ -181,13 +174,4 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       {children}
     </AdminContext.Provider>
   )
-}
-
-/** 読み込みにかかった時間をコンソールに出す（検証ツールのコンソールで見る） */
-function logTimings(clientMs: number, timings: { label: string; ms: number }[] = [], what = "読み込み") {
-  const gas = timings.reduce((n, t) => n + t.ms, 0)
-  console.groupCollapsed(`[admin] ${what} ${(clientMs / 1000).toFixed(1)}秒（GAS の処理 ${(gas / 1000).toFixed(1)}秒）`)
-  if (timings.length) console.table(timings.map((t) => ({ 処理: t.label, 秒: +(t.ms / 1000).toFixed(2) })))
-  console.log(`GAS の処理以外（起動・通信・リダイレクト）：${((clientMs - gas) / 1000).toFixed(1)}秒`)
-  console.groupEnd()
 }
