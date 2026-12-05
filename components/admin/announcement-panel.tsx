@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { ExternalLink, FileText, FolderOpen, ImageIcon, Loader2, RotateCcw, Wand2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { buildAnnouncement, inviteCode, xLength, type AnnounceSection } from "@/lib/admin/announcement"
+import { ANNOUNCE_TONES, buildAnnouncement, inviteCode, xLength, type AnnounceSection, type AnnounceTone } from "@/lib/admin/announcement"
 import { formatShort, type Partner } from "@/lib/admin/model"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
@@ -20,6 +20,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
   const [publishDate, setPublishDate] = useState(p.plannedPublish)
   const savedInvite = String(p.progress["Discord招待リンク"] || "")
   const [invite, setInvite] = useState(savedInvite)
+  const [tone, setTone] = useState<AnnounceTone>("formal")
   // ほかの団体で記録済みの招待リンクと同じなら警告する（団体ごとに別のリンクを作る）
   const inviteTakenBy = invite.trim()
     ? partners.find((o) => o.name !== p.name && String(o.progress["Discord招待リンク"] || "").trim() && inviteCode(String(o.progress["Discord招待リンク"])) === inviteCode(invite))?.name
@@ -58,7 +59,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
   const build = () => {
     if (inviteTakenBy && !confirm(`この招待リンクは「${inviteTakenBy}」で使っています。団体ごとに別のリンクを作ってください。\nこのまま下書きを作りますか？`)) return
     if (sections && !confirm("いまの下書き（直した内容を含む）を作り直しますか？")) return
-    setSections(buildAnnouncement({ name: p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite, noteUrl: String(p.progress["note記事"] || ""), text: data?.announceText }))
+    setSections(buildAnnouncement({ name: p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite, noteUrl: String(p.progress["note記事"] || ""), text: data?.announceText, tone }))
     setDocUrl("")
     // 招待リンクは団体ごとに違うので、入れたら次回のために保存しておく
     if (invite.trim() && invite.trim() !== savedInvite) {
@@ -149,6 +150,14 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
         <label className="text-sm space-y-1">
           <span className="block text-xs text-muted-foreground">公表日</span>
           <input type="date" className={cn(inputClass, "w-44")} value={publishDate} onChange={(e) => setPublishDate(e.target.value)} />
+        </label>
+        <label className="text-sm space-y-1">
+          <span className="block text-xs text-muted-foreground">あいさつ</span>
+          <select className={cn(inputClass, "w-56")} value={tone} onChange={(e) => setTone(e.target.value as AnnounceTone)}>
+            {ANNOUNCE_TONES.map((t) => (
+              <option key={t.value} value={t.value}>{t.label}</option>
+            ))}
+          </select>
         </label>
         <label className="text-sm space-y-1 flex-1 min-w-56">
           <span className="block text-xs text-muted-foreground">この団体経由の Discord 招待リンク</span>

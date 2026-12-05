@@ -47,6 +47,28 @@ export function inviteCode(url: string) {
 
 const HEADLINE = "＼🤝パートナーシップ締結のお知らせ🚀／"
 
+/** 確認文書のあいさつ：親しい団体向け（短め）と、はじめての団体向け（丁寧） */
+export type AnnounceTone = "friendly" | "formal"
+export const ANNOUNCE_TONES: { value: AnnounceTone; label: string }[] = [
+  { value: "formal", label: "はじめましての団体（丁寧）" },
+  { value: "friendly", label: "仲のいい団体（短め）" },
+]
+
+const GREETING: Record<AnnounceTone, { open: string; close: string }> = {
+  friendly: {
+    open: "　この度は Cosmo Base のパートナーとなっていただきありがとうございます。改めてパートナーシップ締結に関してご報告いたします。",
+    close: `また、パートナーシップの公表に先立ち下記投稿文のご確認をお願いいたします。
+追記したい文章等がございましたらお気軽に連絡いただけますと幸いです。（公表日が遅れることなどは気にしないでください。）`,
+  },
+  formal: {
+    open: "　この度は、Cosmo Base のパートナーとして参画いただけますこと、心より感謝申し上げます。改めて、パートナーシップ締結に関する詳細事項をご案内いたします。基本的なプラットフォームは Discord 上で提供しておりますので、団体の皆さまもぜひご参加ください（下記の招待リンクよりご参加いただけます）。",
+    close: `■ 公表に向けたご確認のお願い
+パートナーシップ締結の周知に際し、下記の投稿内容のご確認をお願いいたします。
+文言の修正や追記のご希望がございましたら、お気軽にお申し付けください。パートナー様のご意向を最優先に調整させていただきますので、公表日の延期等については一切お気になさらず、率直なフィードバックをいただけますと幸いです。
+今後とも、末永くよろしくお願い申し上げます。`,
+  },
+}
+
 export type AnnounceInput = {
   /** 団体名（営業リストの表記） */
   name: string
@@ -60,6 +82,8 @@ export type AnnounceInput = {
   noteUrl?: string
   /** 差出人・運営紹介（GAS から） */
   text?: AnnounceText
+  /** あいさつの種類（無ければ丁寧） */
+  tone?: AnnounceTone
 }
 
 export type AnnounceSection = { id: string; heading: string; text: string; /** X の投稿など、文字数を気にするもの */ limit?: number }
@@ -97,7 +121,7 @@ function tidy(text: string) {
   return text.replace(/\n{3,}/g, "\n\n").trim()
 }
 
-export function buildAnnouncement({ name, fields, signDate, publishDate, discordInvite, noteUrl, text = MISSING_TEXT }: AnnounceInput): AnnounceSection[] {
+export function buildAnnouncement({ name, fields, signDate, publishDate, discordInvite, noteUrl, text = MISSING_TEXT, tone = "formal" }: AnnounceInput): AnnounceSection[] {
   const short = shortName(name)
   const tag = `#${short.normalize("NFKC").replace(/[\s・()（）「」]/g, "")}`
   const furigana = pick(fields, "ふりがな")
@@ -121,8 +145,10 @@ export function buildAnnouncement({ name, fields, signDate, publishDate, discord
   const accountLine = (handle: string) => (handle ? `\n\n👇${short}様のアカウントはこちら！\n${handle}` : "")
   const hashtags = (...extra: string[]) => ["#CosmoBase", ...extra, tag, "#宇宙", "#パートナーシップ", kind ? `#${kind.replace(/\s/g, "")}` : ""].filter(Boolean).join(" ")
 
-  const profile = tidy(`【${name} 団体概要】
-団体名：${name}${furigana ? `（${furigana}）` : ""}
+  // 企業・法人は「法人概要」「法人名」
+  const org = isCompany(fields) ? "法人" : "団体"
+  const profile = tidy(`【${name} ${org}概要】
+${org}名：${name}${furigana ? `（${furigana}）` : ""}
 ${activity ? `活動内容：${activity}` : ""}
 ${achievements ? `主な実績：${achievements}` : ""}
 ${hp ? `公式サイト：${hp}` : ""}
@@ -154,7 +180,7 @@ ${text.cbProfile}`)
       heading: "パートナー締結に関する確認",
       text: tidy(`${text.sender}
 
-　この度は Cosmo Base のパートナーとなっていただきありがとうございます。改めてパートナーシップ締結に関してご報告いたします。
+${GREETING[tone].open}
 
 以下パートナーシップ締結に関する事項
 締結日：${dateJa(signDate)}
@@ -169,8 +195,7 @@ ${PARTNER_PAGE_GUIDE}
 ${discordInvite.trim() || "（招待リンク）"}
 こちらのリンクは Cosmo Base を紹介する際などにもご活用ください。${inviteNote}
 
-また、パートナーシップの公表に先立ち下記投稿文のご確認をお願いいたします。
-追記したい文章等がございましたらお気軽に連絡いただけますと幸いです。（公表日が遅れることなどは気にしないでください。）`),
+${GREETING[tone].close}`),
     },
     {
       id: "cb_x",
@@ -179,7 +204,9 @@ ${discordInvite.trim() || "（招待リンク）"}
       text: tidy(`${HEADLINE}
 
 「${name}」様とパートナーシップを締結いたしました✨
-${intro50}${accountLine(xHandle)}`),
+${intro50}${accountLine(xHandle)}
+
+${hashtags()}`),
     },
     {
       id: "cb_instagram",
