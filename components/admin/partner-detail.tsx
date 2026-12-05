@@ -16,7 +16,7 @@ import { useAdmin } from "./admin-provider"
 import { PublishTools } from "./publish-panel"
 import { AnnouncementPanel } from "./announcement-panel"
 import { PartnerForms } from "./form-responses"
-import { CheckRow, CopyButton, Panel, StageBadge, Tag, inputClass } from "./ui"
+import { CheckRow, CopyButton, Panel, StageBadge, StatusSelect, Tag, inputClass } from "./ui"
 
 export function PartnerDetail() {
   const name = useSearchParams().get("name") ?? ""
@@ -93,20 +93,19 @@ function HeaderPanel({ p }: { p: Partner }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <label className="text-sm space-y-1">
+          <div className="text-sm space-y-1">
             <span className="text-muted-foreground text-xs">連絡状況（営業リスト）</span>
-            <select
-              className={cn(inputClass, "w-36")}
+            <StatusSelect
+              className="w-36"
+              label="連絡状況"
               value={p.status}
+              options={data?.statusOptions ?? []}
+              notes={data?.statusNotes}
+              allowEmpty={!p.status}
               disabled={saving || !p.raw.sales}
-              onChange={(e) => run({ action: "setStatus", name: p.name, status: e.target.value }).catch(() => {})}
-            >
-              {!p.status && <option value="">（空欄）</option>}
-              {(data?.statusOptions ?? []).map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
+              onChange={(v) => v && run({ action: "setStatus", name: p.name, status: v }).catch(() => {})}
+            />
+          </div>
           <form
             className="text-sm space-y-1"
             onSubmit={(e) => {
@@ -785,20 +784,100 @@ function ProgressEditor({ p }: { p: Partner }) {
   )
 }
 
+/**
+ * 営業リストの記録。GAS が直せる列（salesColumns）を返すときは入力欄にし、変えた列だけ書き込む。
+ * 締結日・公開日は「日付・進捗の記録」で変える（ほかのタブとそろえているため）
+ */
 function SalesFields({ p }: { p: Partner }) {
-  const fields = Object.entries(p.raw.sales?.fields ?? {}).filter(([k, v]) => k !== "団体名" && v !== "" && v !== false)
-  if (!fields.length) return null
+  const { data, run, saving } = useAdmin()
+  const raw = p.raw.sales?.fields ?? {}
+  const all = data?.salesColumns ?? []
+  const columns = all.filter((c) => !c.readonly)
+  const text = (k: string) => (raw[k] === false || raw[k] == null ? "" : String(raw[k]))
+  const initial = () => Object.fromEntries(columns.map((c) => [c.key, c.date ? text(c.key).slice(0, 10) : text(c.key)]))
+  const [form, setForm] = useState<Record<string, string>>(initial)
+  const key = JSON.stringify(initial())
+  // 保存や読み直しでシートの値が変わったら入力欄もそろえる
+  useEffect(() => setForm(JSON.parse(key)), [key])
+  const changed = columns.filter((c) => (form[c.key] ?? "") !== (JSON.parse(key)[c.key] ?? ""))
+  // GAS が列を返さない（古い）ときは、これまでどおり記録をすべて出す
+  const others: [string, string | boolean][] = all.length
+    ? all.filter((c) => c.readonly && text(c.key)).map((c) => [c.key, text(c.key)])
+    : Object.entries(raw).filter(([k, v]) => k !== "団体名" && v !== "" && v !== false)
+
+  if (!p.raw.sales) return null
+  if (!columns.length) {
+    if (!others.length) return null
+    return (
+      <Panel title="営業リストの記録">
+        <ReadOnlyFields fields={others} />
+      </Panel>
+    )
+  }
   return (
     <Panel title="営業リストの記録">
-      <dl className="text-sm space-y-1.5">
-        {fields.map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-3">
-            <dt className="text-muted-foreground shrink-0">{k}</dt>
-            <dd className="text-right break-all">{String(v)}</dd>
+      <form
+        className="space-y-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!changed.length) return
+          run({ action: "setSalesFields", name: p.name, fields: Object.fromEntries(changed.map((c) => [c.key, form[c.key] ?? ""])) }).catch(() => {})
+        }}
+      >
+        {columns.map((c) => (
+          <div key={c.key} className="text-sm space-y-1">
+            <span className={cn("block text-xs", changed.includes(c) ? "text-primary font-bold" : "text-muted-foreground")}>{c.key}</span>
+            {c.key === "連絡状況" ? (
+              <StatusSelect
+                label={c.key}
+                value={form[c.key] ?? ""}
+                options={data?.statusOptions ?? []}
+                notes={data?.statusNotes}
+                allowEmpty
+                onChange={(v) => setForm({ ...form, [c.key]: v })}
+              />
+            ) : (
+              <input
+                type={c.date ? "date" : "text"}
+                aria-label={c.key}
+                className={inputClass}
+                value={form[c.key] ?? ""}
+                onChange={(e) => setForm({ ...form, [c.key]: e.target.value })}
+              />
+            )}
           </div>
         ))}
-      </dl>
+        {others.length > 0 && (
+          <div className="pt-2">
+            <p className="text-xs text-muted-foreground mb-1">ここでは変えない列（締結日・公開日は「日付・進捗の記録」で変えます）</p>
+            <ReadOnlyFields fields={others} />
+          </div>
+        )}
+        <div className="flex justify-end gap-2 pt-1">
+          {changed.length > 0 && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setForm(JSON.parse(key))}>
+              元に戻す
+            </Button>
+          )}
+          <Button type="submit" size="sm" disabled={saving || !changed.length}>
+            {changed.length ? `保存（${changed.length}項目）` : "保存"}
+          </Button>
+        </div>
+      </form>
     </Panel>
+  )
+}
+
+function ReadOnlyFields({ fields }: { fields: [string, string | boolean][] }) {
+  return (
+    <dl className="text-sm space-y-1.5">
+      {fields.map(([k, v]) => (
+        <div key={k} className="flex justify-between gap-3">
+          <dt className="text-muted-foreground shrink-0">{k}</dt>
+          <dd className="text-right break-all">{String(v)}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 

@@ -70,6 +70,8 @@ export type AdminAction =
   | { action: "addPartner"; name: string; status?: string; owner?: string; appliedAt?: string }
   | { action: "setStatus"; name: string; status: string }
   | { action: "setOwner"; name: string; owner: string }
+  /** 営業リストの列を直す（GAS v3.3 以降）。日付の列は yyyy-MM-dd */
+  | { action: "setSalesFields"; name: string; fields: Record<string, string> }
   | { action: "setProgress"; name: string; fields: Record<string, string | number>; label?: string; log?: boolean }
   | { action: "setCheck"; name: string; column: string; value: boolean }
   | { action: "postpone"; name: string }

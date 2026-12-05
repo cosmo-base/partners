@@ -20,6 +20,10 @@ export type AdminData = {
   partners: RawPartner[]
   logs: LogEntry[]
   statusOptions: string[]
+  /** 連絡状況の意味（選択肢に出す。GAS v3.3 以降） */
+  statusNotes?: Record<string, string>
+  /** 営業リストの列（GAS v3.3 以降）。date：日付の列、readonly：ここでは変えない列（締結日・公開日） */
+  salesColumns?: { key: string; date: boolean; readonly?: boolean }[]
   publishChecks: string[]
   warnings: string[]
   fetchedAt: string
