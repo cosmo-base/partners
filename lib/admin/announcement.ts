@@ -123,6 +123,7 @@ function tidy(text: string) {
 
 export function buildAnnouncement({ name, fields, signDate, publishDate, discordInvite, noteUrl, text = MISSING_TEXT, tone = "formal" }: AnnounceInput): AnnounceSection[] {
   const short = shortName(name)
+  const tag = `#${short.normalize("NFKC").replace(/[\s・()（）「」]/g, "")}`
   const furigana = pick(fields, "ふりがな")
   const kind = pick(fields, "パートナー種別")
   const activity = pick(fields, "活動・事業内容")
@@ -142,7 +143,7 @@ export function buildAnnouncement({ name, fields, signDate, publishDate, discord
   const logos = pick(fields, "ロゴ画像URL")
 
   const accountLine = (handle: string) => (handle ? `\n\n👇${short}様のアカウントはこちら！\n${handle}` : "")
-  const hashtags = (...extra: string[]) => ["#CosmoBase", ...extra, "#宇宙", "#パートナーシップ", kind ? `#${kind.replace(/\s/g, "")}` : ""].filter(Boolean).join(" ")
+  const hashtags = (...extra: string[]) => ["#CosmoBase", ...extra, tag, "#宇宙", "#パートナーシップ", kind ? `#${kind.replace(/\s/g, "")}` : ""].filter(Boolean).join(" ")
 
   // 企業・法人は「法人概要」「法人名」
   const org = isCompany(fields) ? "法人" : "団体"
