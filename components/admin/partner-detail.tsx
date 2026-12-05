@@ -791,7 +791,8 @@ function ProgressEditor({ p }: { p: Partner }) {
 function SalesFields({ p }: { p: Partner }) {
   const { data, run, saving } = useAdmin()
   const raw = p.raw.sales?.fields ?? {}
-  const all = data?.salesColumns ?? []
+  // 「数」（通し番号）は出さない
+  const all = (data?.salesColumns ?? []).filter((c) => !["数", "No", "No.", "番号"].includes(c.key))
   const columns = all.filter((c) => !c.readonly)
   const text = (k: string) => (raw[k] === false || raw[k] == null ? "" : String(raw[k]))
   const initial = () => Object.fromEntries(columns.map((c) => [c.key, c.date ? text(c.key).slice(0, 10) : text(c.key)]))

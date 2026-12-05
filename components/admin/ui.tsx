@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
+import { createPortal } from "react-dom"
 import { Check, ChevronDown, Copy } from "lucide-react"
 import { STAGES, type StageKey } from "@/lib/admin/model"
 import { cn } from "@/lib/utils"
@@ -87,16 +88,33 @@ export function StatusSelect({
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLUListElement>(null)
+  // 一覧は body 直下に出す（パネルの重なり順の中に置くと、下のパネルに隠れるため）
+  const [pos, setPos] = useState<{ left: number; top: number; minWidth: number } | null>(null)
   useEffect(() => {
     if (!open) return
+    const place = () => {
+      const r = box.current?.getBoundingClientRect()
+      if (r) setPos({ left: r.left, top: r.bottom + 4, minWidth: r.width })
+    }
+    place()
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false)
+      if (e instanceof KeyboardEvent) {
+        if (e.key === "Escape") setOpen(false)
+        return
+      }
+      const t = e.target as Node
+      if (!box.current?.contains(t) && !list.current?.contains(t)) setOpen(false)
     }
     document.addEventListener("mousedown", close)
     document.addEventListener("keydown", close)
+    window.addEventListener("scroll", place, true)
+    window.addEventListener("resize", place)
     return () => {
       document.removeEventListener("mousedown", close)
       document.removeEventListener("keydown", close)
+      window.removeEventListener("scroll", place, true)
+      window.removeEventListener("resize", place)
     }
   }, [open])
   const items = [...(allowEmpty ? [""] : []), ...options]
@@ -118,8 +136,13 @@ export function StatusSelect({
         <span className={cn(!value && "text-muted-foreground")}>{value || "（空欄）"}</span>
         <ChevronDown className="w-4 h-4 shrink-0 text-muted-foreground" />
       </button>
-      {open && (
-        <ul role="listbox" className="absolute z-30 mt-1 w-max min-w-full max-w-[min(26rem,90vw)] rounded-md border border-border bg-background shadow-lg py-1">
+      {open && pos && createPortal(
+        <ul
+          ref={list}
+          role="listbox"
+          style={{ left: pos.left, top: pos.top, minWidth: pos.minWidth }}
+          className="fixed z-50 w-max max-w-[min(26rem,90vw)] max-h-[60vh] overflow-y-auto rounded-md border border-border bg-background shadow-lg py-1"
+        >
           {items.map((o) => (
             <li key={o || "(empty)"}>
               <button
@@ -134,7 +157,8 @@ export function StatusSelect({
               </button>
             </li>
           ))}
-        </ul>
+        </ul>,
+        document.body,
       )}
     </div>
   )
