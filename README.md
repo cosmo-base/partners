@@ -15,7 +15,7 @@ Next.js の静的書き出し（`output: 'export'`）を GitHub Pages で配信�
 | `/member/` | メンバー（Discord）申請 | Googleフォーム |
 | `/logos/` | ロゴダウンロード | – |
 
-パートナー新規申請（`/partner/join/`）は member_only（cb-member.fsif.jp）側に残している。
+パートナー新規申請（`/partner_join/`）は member_only（cb-member.fsif.jp）側に残している。
 
 ## /admin（FSIF パートナー連携室向け）
 
