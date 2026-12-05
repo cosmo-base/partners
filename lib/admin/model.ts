@@ -371,7 +371,6 @@ export const CHECKLISTS: { title: string; page: string; items: { key: string; la
       { key: "draftSupervisor", label: "上長確認（担当5団体目まで）", supervisor: true },
       { key: "pdfSent", label: "ドキュメントを PDF にして「承認通知・原稿確認依頼」メールで送付" },
       { key: "approved", label: "HP・note原稿の承認を受領" },
-      { key: "shareTime", label: "各媒体の担当（HP は広報部）に公開時刻を共有" },
       { key: "publishAll", label: "「公表の作業」で全媒体を同日に公開し、表示を確認" },
       { key: "sheetUpdated", label: "管理シートのチェック・連絡状況を更新" },
     ],

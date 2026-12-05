@@ -85,7 +85,8 @@ export type AdminAction =
   /** パートナー一覧の掲載済みの行（id で探す）の、送った見出しのセルを書き換える（GAS v3.1 以降） */
   | { action: "updatePartnerListRow"; name: string; id: string; row: Record<string, string> }
   | { action: "makeLogoPng"; name: string; id: string; logoUrls: string[] }
-  | { action: "pushToGitHub"; name: string; target: string; id?: string; overwrite?: boolean }
+  /** logoUrls：HP 用ロゴで、団体フォルダにロゴが無いときに読む申請のロゴ画像URL */
+  | { action: "pushToGitHub"; name: string; target: string; id?: string; overwrite?: boolean; logoUrls?: string[] }
   /** /admin の「設定」を変える（GAS v2.9 以降）。values：{ 項目: 値 } */
   | { action: "setSettings"; values: Record<string, string> }
 
