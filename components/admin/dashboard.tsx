@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useMemo, useState } from "react"
 import { AlertTriangle, ChevronRight, Clock, Plus, Search, ShieldCheck, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { ACTIVE_STAGES, STAGES, formatShort, isOn, todayISO, type Partner, type StageKey } from "@/lib/admin/model"
+import { ACTIVE_STAGES, STAGES, aliasesOf, formatShort, isOn, todayISO, type Partner, type StageKey } from "@/lib/admin/model"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
 import { FormsOverview } from "./form-responses"
@@ -48,7 +48,8 @@ export function Dashboard() {
       return p.stage === filter
     })
     .filter((p) => !owner || p.owner === owner)
-    .filter((p) => !query || p.name.toLowerCase().includes(query.toLowerCase()))
+    // つなげた申請名（正式名）でも探せる
+    .filter((p) => !query || [p.name, ...aliasesOf(p)].some((n) => n.toLowerCase().includes(query.toLowerCase())))
     .sort((a, b) => STAGES[a.stage].order - STAGES[b.stage].order || (a.appliedAt || "9").localeCompare(b.appliedAt || "9") || a.name.localeCompare(b.name, "ja"))
 
   return (
