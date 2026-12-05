@@ -56,6 +56,17 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
     }
   }
 
+  /** 在庫から未使用のリンクを1本取り、この団体に割り当てる */
+  const assignInvite = async () => {
+    if (invite.trim() && !confirm(`いまの招待リンク（${invite.trim()}）の代わりに、在庫の新しいリンクを割り当てますか？`)) return
+    try {
+      const [res] = (await run({ action: "assignInvite", name: p.name })) as { link: string }[]
+      if (res?.link) setInvite(res.link)
+    } catch {
+      // 通知に出る
+    }
+  }
+
   const build = () => {
     if (inviteTakenBy && !confirm(`この招待リンクは「${inviteTakenBy}」で使っています。団体ごとに別のリンクを作ってください。\nこのまま下書きを作りますか？`)) return
     if (sections && !confirm("いまの下書き（直した内容を含む）を作り直しますか？")) return
@@ -162,6 +173,16 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
         <label className="text-sm space-y-1 flex-1 min-w-56">
           <span className="block text-xs text-muted-foreground">この団体経由の Discord 招待リンク</span>
           <input className={cn(inputClass, inviteTakenBy && "border-destructive")} placeholder="https://discord.gg/…" value={invite} onChange={(e) => setInvite(e.target.value)} />
+          {data?.inviteStock !== undefined && (
+            <span className="flex flex-wrap items-center gap-2 pt-1">
+              <Button type="button" variant="outline" size="sm" disabled={saving || !data.inviteStock?.unused} onClick={assignInvite}>
+                未使用のリンクを割り当てる
+              </Button>
+              <span className={cn("text-xs", data.inviteStock && data.inviteStock.unused <= data.inviteStock.low ? "text-destructive font-bold" : "text-muted-foreground")}>
+                {data.inviteStock ? `在庫 残り${data.inviteStock.unused}本` : "在庫なし（「設定」から追加）"}
+              </span>
+            </span>
+          )}
           {inviteTakenBy && <span className="block text-xs text-destructive">「{inviteTakenBy}」と同じリンクです。団体ごとに別のリンクを作ってください。</span>}
         </label>
         <Button onClick={build}>
