@@ -70,7 +70,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
   const build = () => {
     if (inviteTakenBy && !confirm(`この招待リンクは「${inviteTakenBy}」で使っています。団体ごとに別のリンクを作ってください。\nこのまま下書きを作りますか？`)) return
     if (sections && !confirm("いまの下書き（直した内容を含む）を作り直しますか？")) return
-    setSections(buildAnnouncement({ name: p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite, noteUrl: String(p.progress["note記事"] || ""), text: data?.announceText, tone }))
+    setSections(buildAnnouncement({ name: application?.name || p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite, noteUrl: String(p.progress["note記事"] || ""), text: data?.announceText, tone }))
     setDocUrl("")
     // 招待リンクは団体ごとに違うので、入れたら次回のために保存しておく
     if (invite.trim() && invite.trim() !== savedInvite && !inviteTakenBy) {
@@ -84,7 +84,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
       const [res] = (await run({
         action: "createConfirmDoc",
         name: p.name,
-        title: `【${p.name}】パートナー締結の各種投稿の確認`,
+        title: `【${application?.name || p.name}】パートナー締結の各種投稿の確認`,
         blocks: sections.map((s) => ({ heading: s.heading, text: s.text })),
       })) as { url?: string }[]
       if (res?.url) setDocUrl(res.url)

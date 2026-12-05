@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
 import { PublishTools } from "./publish-panel"
 import { AnnouncementPanel } from "./announcement-panel"
-import { PartnerForms } from "./form-responses"
+import { PartnerForms, useFormResponses } from "./form-responses"
 import { CheckRow, CopyButton, Panel, StageBadge, StatusSelect, Tag, inputClass } from "./ui"
 
 export function PartnerDetail() {
@@ -679,12 +679,15 @@ function Checklists({ p }: { p: Partner }) {
 
 function Mails({ p }: { p: Partner }) {
   const [missing, setMissing] = useState("")
+  const { byPartner } = useFormResponses()
+  // 先方あてのメールは申請の正式名で書く（営業リストが略称でも）
+  const official = (byPartner.get(p.name) ?? []).find((r) => r.form === "join")?.name || p.name
   const before = String(p.progress.当初公表予定日 || "")
   const mails: MailTemplate[] = [
-    additionalInfoMail(p.name, missing),
-    approvalMail(p.name, p.signDate || p.appliedAt, p.plannedPublish, String(p.progress["Discord招待リンク"] || "")),
-    rejectionMail(p.name),
-    reminderMail(p.name, String(p.progress.原稿送付日 || ""), before, p.plannedPublish),
+    additionalInfoMail(official, missing),
+    approvalMail(official, p.signDate || p.appliedAt, p.plannedPublish, String(p.progress["Discord招待リンク"] || "")),
+    rejectionMail(official),
+    reminderMail(official, String(p.progress.原稿送付日 || ""), before, p.plannedPublish),
   ]
   const suggested = p.reviewResult === "情報不足" || p.stage === "intake" ? "additional" : p.stage === "rejected" ? "rejection" : p.postponeCount > 0 ? "reminder" : ["contract", "production", "proof"].includes(p.stage) ? "approval" : "additional"
   const [open, setOpen] = useState(suggested)

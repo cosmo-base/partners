@@ -22,7 +22,9 @@ export function PublishTools({ p }: { p: Partner }) {
   if (!p.raw.publish && !["contract", "production", "proof", "publish", "done"].includes(p.stage)) return null
   const application = (byPartner.get(p.name) ?? []).find((r) => r.form === "join")
   const fields = application?.fields ?? {}
-  const listed = data?.partnerList?.entries.find((e) => e.name === p.name)
+  // HP には申請の正式名で載せる（営業リストが略称でも）
+  const official = application?.name || p.name
+  const listed = data?.partnerList?.entries.find((e) => e.name === official || e.name === p.name)
   const initialId = listed?.id || defaultId(p.name)
 
   return (
@@ -30,7 +32,7 @@ export function PublishTools({ p }: { p: Partner }) {
       <p className="text-sm text-muted-foreground mb-4">公表日に上から順に進めます（note の記事 URL を一覧の newsLink に入れるため、note が先）。終わったら下の「情報公開タブ」にチェックを入れてください。</p>
       <div className="space-y-5">
         <NoteStep p={p} />
-        <PartnerListStep p={p} fields={fields} initialId={initialId} hasApplication={!!application} />
+        <PartnerListStep p={p} official={official} fields={fields} initialId={initialId} hasApplication={!!application} />
         <GitHubStep p={p} fields={fields} initialId={initialId} />
         <Step n={4} title="HP ニュース・X・Instagram・Discord">
           <p className="text-sm text-muted-foreground mb-2">広報ツールから出します。文面は「締結の確認・投稿文」の下書き（先方の承認後のもの）を使います。</p>
@@ -88,20 +90,20 @@ function NoteStep({ p }: { p: Partner }) {
 
 /* ─── 2. パートナー一覧 ─── */
 
-function PartnerListStep({ p, fields, initialId, hasApplication }: { p: Partner; fields: Record<string, string>; initialId: string; hasApplication: boolean }) {
+function PartnerListStep({ p, official, fields, initialId, hasApplication }: { p: Partner; official: string; fields: Record<string, string>; initialId: string; hasApplication: boolean }) {
   const { run, saving, data } = useAdmin()
   const info = data?.partnerList
-  const listed = info?.entries.find((e) => e.name === p.name)
+  const listed = info?.entries.find((e) => e.name === official || e.name === p.name)
   const [id, setId] = useState(initialId)
   const [type, setType] = useState(defaultType(fields))
   const [category, setCategory] = useState("")
   const [row, setRow] = useState<Record<PartnerListColumn, string> | null>(null)
-  const idTaken = info?.entries.find((e) => e.id.toLowerCase() === id.trim().toLowerCase() && e.name !== p.name)
+  const idTaken = info?.entries.find((e) => e.id.toLowerCase() === id.trim().toLowerCase() && e.name !== official && e.name !== p.name)
   const idError = !id.trim() ? "id を入れてください" : !ID_PATTERN.test(id.trim()) ? "半角英数字・-・_・. だけにしてください（ロゴのファイル名になります）" : idTaken ? `「${idTaken.name}」が使っています` : ""
   const chosen = category.split(/[,、，]/).map((c) => c.trim()).filter(Boolean)
 
   const toggleCategory = (c: string) => setCategory((chosen.includes(c) ? chosen.filter((x) => x !== c) : [...chosen, c]).join(","))
-  const build = () => setRow(buildPartnerListRow(p.name, fields, { id: id.trim(), type, category: chosen.join(","), newsLink: String(p.progress["note記事"] || "") }))
+  const build = () => setRow(buildPartnerListRow(official, fields, { id: id.trim(), type, category: chosen.join(","), newsLink: String(p.progress["note記事"] || "") }))
   const add = () => {
     if (!row) return
     if (!row.newsLink && !confirm("newsLink（note の記事 URL）が空です。このまま追加しますか？")) return
