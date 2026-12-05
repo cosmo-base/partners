@@ -383,7 +383,6 @@ export const CHECKLISTS: { title: string; page: string; items: { key: string; la
       { key: "final_basic", label: "団体名・ロゴ・URL・締結日が正しい" },
       { key: "final_links", label: "すべての媒体の内容とリンクが一致している" },
       { key: "final_images", label: "画像は横長（①）・縦長（②）の両方を確認した" },
-      { key: "final_owners", label: "各媒体の公開担当と公開時刻を共有した" },
       { key: "final_sheet", label: "公開日・内部手続きのチェックが最新になっている" },
     ],
   },
