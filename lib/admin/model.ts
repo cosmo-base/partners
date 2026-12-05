@@ -38,7 +38,7 @@ export type AdminData = {
   /** /admin の「設定」で変えられる項目（管理シートの admin_設定 タブ。GAS v2.9 以降） */
   settings?: { key: string; value: string; note: string }[]
   /** 確認文書の差出人・投稿文の運営紹介（GAS v2.8 以降） */
-  announceText?: { sender: string; cbProfile: string }
+  announceText?: { sender: string; cbProfile: string; inviteStudent?: string; inviteCompany?: string }
 }
 
 export type GitHubTarget = { key: string; label: string; repo: string; path: string; ready: boolean }

@@ -16,11 +16,33 @@ Discord に参加された方は、下記から申請いただくとパートナ
 ${ANNOUNCE_LINKS.memberForm}`
 
 /** 差出人・運営紹介（個人名を含むので GAS の ANNOUNCE_TEXT に置き、一覧で受け取る。GAS v2.8 以降） */
-export type AnnounceText = { sender: string; cbProfile: string }
+export type AnnounceText = { sender: string; cbProfile: string; /** 招待リンクに添える一言（GAS v3.2 以降） */ inviteStudent?: string; inviteCompany?: string }
 
 const MISSING_TEXT: AnnounceText = {
   sender: "（差出人：GAS を 2.9.0 以降にすると「設定」で入れられます）",
   cbProfile: "（運営・コミュニティの紹介：GAS を 2.9.0 以降にすると「設定」で入れられます）",
+}
+
+/** 招待リンクに添える一言の初期値（GAS が古くて設定から来ないとき） */
+const INVITE_DEFAULT = { inviteStudent: "メンバーの皆さまの参加も大歓迎です。", inviteCompany: "社員・関係者の皆さまの参加も大歓迎です。" }
+
+/** 公表の時刻（固定） */
+export const PUBLISH_TIME = "10:00"
+
+/** パートナー種別が企業・法人か（学生団体などと、招待リンクに添える一言を変える） */
+export function isCompany(fields: Record<string, string>) {
+  return /企業|会社|法人/.test(pick(fields, "パートナー種別"))
+}
+
+/** 申請の「@ handle」のような、@ の後ろの空白を詰める */
+export function tidyHandle(v: string) {
+  return v.trim().replace(/^[@＠]\s+/, "@")
+}
+
+/** Discord の招待リンクの比較用（https://discord.gg/abc と discord.com/invite/abc を同じに扱う） */
+export function inviteCode(url: string) {
+  const m = url.trim().match(/(?:discord\.gg|discord(?:app)?\.com\/invite)\/([\w-]+)/i)
+  return m ? m[1] : url.trim()
 }
 
 const HEADLINE = "＼🤝パートナーシップ締結のお知らせ🚀／"
@@ -85,8 +107,8 @@ export function buildAnnouncement({ name, fields, signDate, publishDate, discord
   const intro50 = pick(fields, "団体紹介（50文字）", "団体紹介の文章(50文字以下)", "団体紹介(50")
   const intro250 = pick(fields, "団体紹介（250文字）", "団体紹介の文章(250文字以下)", "団体紹介(250") || activity
   const hp = pick(fields, "SNSリンク(HP)")
-  const x = pick(fields, "SNSリンク(X)")
-  const insta = pick(fields, "SNSリンク(Instagram)")
+  const x = tidyHandle(pick(fields, "SNSリンク(X)"))
+  const insta = tidyHandle(pick(fields, "SNSリンク(Instagram)"))
   const facebook = pick(fields, "SNSリンク(Facebook)")
   const note = pick(fields, "SNSリンク(note)")
   const others = ["SNSリンク(そのほか①)", "SNSリンク(そのほか②)", "SNSリンク(そのほか③)", "SNSリンク(その他①)", "SNSリンク(その他②)"]
@@ -122,6 +144,8 @@ ${profile}
 
 ${text.cbProfile}`)
 
+  const inviteNote = (isCompany(fields) ? text.inviteCompany || INVITE_DEFAULT.inviteCompany : text.inviteStudent || INVITE_DEFAULT.inviteStudent).trim()
+
   const withHandle = (handle: string) => (handle && handle.startsWith("@") ? `${name}（${handle}）` : name)
 
   return [
@@ -134,7 +158,7 @@ ${text.cbProfile}`)
 
 以下パートナーシップ締結に関する事項
 締結日：${dateJa(signDate)}
-公表日：${dateJa(publishDate)}
+公表日：${dateJa(publishDate)}${publishDate ? ` ${PUBLISH_TIME}` : ""}
 ※公表日前日18:00時点で下記投稿文の確認が取れない場合は、公表日を1日ずつ延期します。
 
 パートナー団体専用ページ
@@ -143,15 +167,15 @@ ${PARTNER_PAGE_GUIDE}
 
 パートナー団体経由の招待リンク
 ${discordInvite.trim() || "（招待リンク）"}
-こちらのリンクは Cosmo Base を紹介する際などにもご活用ください。
+こちらのリンクは Cosmo Base を紹介する際などにもご活用ください。${inviteNote}
 
-また、パートナーシップ共有に先立ち下記投稿文のご確認をお願いいたします。
+また、パートナーシップの公表に先立ち下記投稿文のご確認をお願いいたします。
 追記したい文章等がございましたらお気軽に連絡いただけますと幸いです。（公表日が遅れることなどは気にしないでください。）`),
     },
     {
       id: "cb_x",
+      // Cosmo Base の X は有料プランなので長文も投稿できる（文字数の上限を出さない）
       heading: "X(旧Twitter)投稿(Cosmo Base アカウント)",
-      limit: 140,
       text: tidy(`${HEADLINE}
 
 「${name}」様とパートナーシップを締結いたしました✨
@@ -185,7 +209,7 @@ ${hashtags()}`),
       limit: 140,
       text: tidy(`${HEADLINE}
 
-FSIF が運営する宇宙コミュニティー「Cosmo Base」は、「${withHandle(xHandle)}」様とパートナーシップを締結いたしました✨
+FSIF が運営する宇宙コミュニティ「Cosmo Base」は、「${withHandle(xHandle)}」様とパートナーシップを締結いたしました✨
 
 詳細はこちら
 ${noteUrl?.trim() || "（note のリンク）"}`),
@@ -194,7 +218,7 @@ ${noteUrl?.trim() || "（note のリンク）"}`),
       id: "fsif_instagram",
       heading: "Instagram投稿(FSIF アカウント)",
       text: tidy(`${HEADLINE}
-FSIF が運営する宇宙コミュニティー「Cosmo Base」は、「${withHandle(instaHandle)}」様とパートナーシップを締結いたしました✨
+FSIF が運営する宇宙コミュニティ「Cosmo Base」は、「${withHandle(instaHandle)}」様とパートナーシップを締結いたしました✨
 
 ${intro50}
 
@@ -205,7 +229,7 @@ ${hashtags("#FSIF")}`),
     {
       id: "fsif_hp",
       heading: "HP投稿文(FSIF アカウント)",
-      text: article(`FSIF が運営する宇宙コミュニティー「Cosmo Base」はこのたび、「${name}」様とパートナーシップを締結したことをお知らせいたします。`),
+      text: article(`FSIF が運営する宇宙コミュニティ「Cosmo Base」はこのたび、「${name}」様とパートナーシップを締結したことをお知らせいたします。`),
     },
     {
       id: "images",

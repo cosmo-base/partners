@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { ExternalLink, FileText, FolderOpen, ImageIcon, Loader2, RotateCcw, Wand2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { buildAnnouncement, xLength, type AnnounceSection } from "@/lib/admin/announcement"
+import { buildAnnouncement, inviteCode, xLength, type AnnounceSection } from "@/lib/admin/announcement"
 import { formatShort, type Partner } from "@/lib/admin/model"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
@@ -12,7 +12,7 @@ import { CopyButton, Panel, inputClass } from "./ui"
 
 /** 団体の詳細：パートナー申請の回答から「パートナー締結に関する確認」と投稿文の下書きを作る */
 export function AnnouncementPanel({ p }: { p: Partner }) {
-  const { run, saving, data } = useAdmin()
+  const { run, saving, data, partners } = useAdmin()
   const { byPartner } = useFormResponses()
   const applications = (byPartner.get(p.name) ?? []).filter((r) => r.form === "join")
   const [pick, setPick] = useState(0)
@@ -20,6 +20,10 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
   const [publishDate, setPublishDate] = useState(p.plannedPublish)
   const savedInvite = String(p.progress["Discord招待リンク"] || "")
   const [invite, setInvite] = useState(savedInvite)
+  // ほかの団体で記録済みの招待リンクと同じなら警告する（団体ごとに別のリンクを作る）
+  const inviteTakenBy = invite.trim()
+    ? partners.find((o) => o.name !== p.name && String(o.progress["Discord招待リンク"] || "").trim() && inviteCode(String(o.progress["Discord招待リンク"])) === inviteCode(invite))?.name
+    : undefined
   const [sections, setSections] = useState<AnnounceSection[] | null>(null)
   const [docUrl, setDocUrl] = useState("")
   const savedDoc = String(p.progress["確認文書"] || "")
@@ -52,6 +56,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
   }
 
   const build = () => {
+    if (inviteTakenBy && !confirm(`この招待リンクは「${inviteTakenBy}」で使っています。団体ごとに別のリンクを作ってください。\nこのまま下書きを作りますか？`)) return
     if (sections && !confirm("いまの下書き（直した内容を含む）を作り直しますか？")) return
     setSections(buildAnnouncement({ name: p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite, noteUrl: String(p.progress["note記事"] || ""), text: data?.announceText }))
     setDocUrl("")
@@ -147,7 +152,8 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
         </label>
         <label className="text-sm space-y-1 flex-1 min-w-56">
           <span className="block text-xs text-muted-foreground">この団体経由の Discord 招待リンク</span>
-          <input className={inputClass} placeholder="https://discord.gg/…" value={invite} onChange={(e) => setInvite(e.target.value)} />
+          <input className={cn(inputClass, inviteTakenBy && "border-destructive")} placeholder="https://discord.gg/…" value={invite} onChange={(e) => setInvite(e.target.value)} />
+          {inviteTakenBy && <span className="block text-xs text-destructive">「{inviteTakenBy}」と同じリンクです。団体ごとに別のリンクを作ってください。</span>}
         </label>
         <Button onClick={build}>
           {sections ? <RotateCcw className="w-4 h-4" /> : <Wand2 className="w-4 h-4" />}
