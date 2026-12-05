@@ -58,7 +58,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
 
   /** 在庫から未使用のリンクを1本取り、この団体に割り当てる */
   const assignInvite = async () => {
-    if (invite.trim() && !confirm(`いまの招待リンク（${invite.trim()}）の代わりに、在庫の新しいリンクを割り当てますか？`)) return
+    if (savedInvite || invite.trim()) return
     try {
       const [res] = (await run({ action: "assignInvite", name: p.name })) as { link: string }[]
       if (res?.link) setInvite(res.link)
@@ -73,7 +73,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
     setSections(buildAnnouncement({ name: p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite, noteUrl: String(p.progress["note記事"] || ""), text: data?.announceText, tone }))
     setDocUrl("")
     // 招待リンクは団体ごとに違うので、入れたら次回のために保存しておく
-    if (invite.trim() && invite.trim() !== savedInvite) {
+    if (invite.trim() && invite.trim() !== savedInvite && !inviteTakenBy) {
       run({ action: "setProgress", name: p.name, fields: { Discord招待リンク: invite.trim() }, label: "Discord招待リンクを記録" }).catch(() => {})
     }
   }
@@ -175,7 +175,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
           <input className={cn(inputClass, inviteTakenBy && "border-destructive")} placeholder="https://discord.gg/…" value={invite} onChange={(e) => setInvite(e.target.value)} />
           {data?.inviteStock !== undefined && (
             <span className="flex flex-wrap items-center gap-2 pt-1">
-              <Button type="button" variant="outline" size="sm" disabled={saving || !data.inviteStock?.unused} onClick={assignInvite}>
+              <Button type="button" variant="outline" size="sm" disabled={saving || !data.inviteStock?.unused || !!(savedInvite || invite.trim())} title={savedInvite || invite.trim() ? "この団体は招待リンクが割り当て済みです" : undefined} onClick={assignInvite}>
                 未使用のリンクを割り当てる
               </Button>
               <span className={cn("text-xs", data.inviteStock && data.inviteStock.unused <= data.inviteStock.low ? "text-destructive font-bold" : "text-muted-foreground")}>
