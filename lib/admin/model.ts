@@ -22,6 +22,8 @@ export type AdminData = {
   statusOptions: string[]
   /** 連絡状況の意味（選択肢に出す。GAS v3.3 以降） */
   statusNotes?: Record<string, string>
+  /** Discord 招待リンクの在庫（admin_招待リンク タブ。無ければ null。GAS v3.4 以降）。low：この本数以下で警告 */
+  inviteStock?: { unused: number; total: number; low: number } | null
   /** 営業リストの列（GAS v3.3 以降）。date：日付の列、readonly：ここでは変えない列（締結日・公開日） */
   salesColumns?: { key: string; date: boolean; readonly?: boolean }[]
   publishChecks: string[]
