@@ -48,7 +48,7 @@ export const ADMIN_GAS_VERSION = "3.4.0"
 export const LINKS = {
   partnerList: "https://cosmobase.fsif.jp/partners",
   inquiry: "https://cb-member.fsif.jp/CBMD/inquiry/",
-  joinForm: "https://cb-member.fsif.jp/partner/join/",
+  joinForm: "https://cb-member.fsif.jp/partner_join/",
   manageSheet: "https://docs.google.com/spreadsheets/d/1Nbq6rD_PfF1-KdIXqlq4wCVPA6SWITvDroO5eKe42Q4/edit",
   /** FSIF の広報ツール（HP ニュース・X・Instagram・Discord） */
   kouhou: "https://admin.fsif.jp/kouhou/dashboard/",
