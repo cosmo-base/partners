@@ -126,7 +126,7 @@ function PartnerListStep({ p, fields, initialId, hasApplication }: { p: Partner;
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm space-y-1">
               <span className="block text-xs text-muted-foreground">id（ロゴは id.png）</span>
-              <input className={cn(inputClass, "w-40")} value={id} onChange={(e) => setId(e.target.value)} placeholder="LYNCS" />
+              <input className={cn(inputClass, "w-40")} value={id} onChange={(e) => setId(e.target.value)} placeholder="FSIF" />
             </label>
             <label className="text-sm space-y-1">
               <span className="block text-xs text-muted-foreground">type</span>
@@ -138,7 +138,7 @@ function PartnerListStep({ p, fields, initialId, hasApplication }: { p: Partner;
             </label>
             <label className="text-sm space-y-1 flex-1 min-w-48">
               <span className="block text-xs text-muted-foreground">category（カンマ区切り。先方や担当者に確認して入れる）</span>
-              <input className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="天文,工学" />
+              <input className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)} />
             </label>
             <Button size="sm" variant="outline" disabled={!!idError || chosen.length === 0} onClick={build}>
               <Wand2 className="w-4 h-4" /> {row ? "作り直す" : "1行を作る"}
