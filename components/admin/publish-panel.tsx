@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
-import { ExternalLink, Github, ImageIcon, ListPlus, Loader2, Megaphone, Pencil, Save, Wand2, X } from "lucide-react"
+import { ExternalLink, Github, ListPlus, Loader2, Megaphone, Pencil, Save, Wand2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { LINKS } from "@/lib/config"
 import { fetchPartnerListRow } from "@/lib/admin/api"
@@ -286,8 +286,8 @@ function GitHubStep({ p, fields, initialId }: { p: Partner; fields: Record<strin
   const [busy, setBusy] = useState("")
   const targets = data?.githubTargets ?? []
   const done = parseGitHubDone(String(p.progress["GitHub反映"] || ""))
-  const logoPng = String(p.progress["ロゴPNG"] || "")
   const announce = String(p.progress["締結画像"] || "")
+  const folderUrl = String(p.progress["団体フォルダ"] || "")
   const logoUrls = (fields["ロゴ画像URL"] ?? "").split(/\s+/).filter((u) => /^https?:\/\//.test(u))
   const idOk = ID_PATTERN.test(id.trim())
 
@@ -297,8 +297,8 @@ function GitHubStep({ p, fields, initialId }: { p: Partner; fields: Record<strin
       await run(action)
     } catch (e) {
       // ロゴがすでにある → 確認して上書き
-      if (key !== "logo" && /上書き/.test(String((e as Error)?.message)) && confirm(`${String((e as Error).message)}\n\n上書きしますか？`)) {
-        await run({ action: "pushToGitHub", name: p.name, target: key, id: id.trim(), overwrite: true }).catch(() => {})
+      if (/上書き/.test(String((e as Error)?.message)) && confirm(`${String((e as Error).message)}\n\n上書きしますか？`)) {
+        await run({ action: "pushToGitHub", name: p.name, target: key, id: id.trim(), overwrite: true, logoUrls }).catch(() => {})
       }
     } finally {
       setBusy("")
@@ -315,35 +315,23 @@ function GitHubStep({ p, fields, initialId }: { p: Partner; fields: Record<strin
   return (
     <Step n={3} title="画像を GitHub に反映">
       <p className="text-sm text-muted-foreground mb-3">
-        CB パートナーページの告知画像（CBP.png）を締結画像①に差し替え、HP 用のロゴ（id.png）を FSIF HP・CB HP に置きます。main に直接コミットします。
+        CB パートナーページの告知画像（CBP.png）を締結画像①に差し替え、HP 用のロゴ（id.png）を FSIF HP・CB HP に置きます。ロゴは団体フォルダのもの（無ければ申請のロゴ画像URL）を PNG にして使います。main に直接コミットします。
       </p>
       <div className="flex flex-wrap items-end gap-3 mb-3">
         <label className="text-sm space-y-1">
           <span className="block text-xs text-muted-foreground">id（パートナー一覧と同じ）</span>
           <input className={cn(inputClass, "w-40")} value={id} onChange={(e) => setId(e.target.value)} />
         </label>
-        <Button size="sm" variant="outline" disabled={saving || !idOk || logoUrls.length === 0} onClick={() => exec("logo", { action: "makeLogoPng", name: p.name, id: id.trim(), logoUrls })}>
-          {busy === "logo" ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
-          {logoPng ? "HP用ロゴを作り直す" : "HP用ロゴ（id.png）を作る"}
-        </Button>
-        {logoPng && (
-          <a href={logoPng} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline inline-flex items-center gap-1">
-            作ったロゴ <ExternalLink className="w-3 h-3" />
-          </a>
-        )}
       </div>
-      {logoUrls.length === 0 && <p className="text-xs text-cream mb-2">申請にロゴ画像URLが無いため、HP用ロゴは作れません。</p>}
-      {logoPng && <p className="text-xs text-muted-foreground mb-2">id を変えたときは、ロゴを作り直してから反映してください。</p>}
       <ul className="divide-y divide-border/60">
         {targets.map((t) => {
           const needsLogo = t.path.includes("{id}")
           const path = t.path.replace("{id}", id.trim() || "{id}")
-          const source = needsLogo ? logoPng : announce
           const reason = !t.ready
             ? "GitHub のトークンが未設定"
-            : !source
-              ? needsLogo ? "先に HP用ロゴを作る" : "先に締結画像を作る"
-              : needsLogo && !idOk ? "id を入れる" : ""
+            : needsLogo
+              ? !idOk ? "id を入れる" : !folderUrl && logoUrls.length === 0 ? "先に団体フォルダにロゴを置く" : ""
+              : !announce ? "先に締結画像①を作る" : ""
           return (
             <li key={t.key} className="flex flex-wrap items-center gap-2 py-2 text-sm">
               <span className="font-medium">{t.label}</span>
@@ -353,7 +341,7 @@ function GitHubStep({ p, fields, initialId }: { p: Partner; fields: Record<strin
               <span className="ml-auto flex items-center gap-2">
                 {done.get(t.key) && <Tag tone="sky">反映 {done.get(t.key)}</Tag>}
                 {reason && <span className="text-xs text-muted-foreground">{reason}</span>}
-                <Button size="sm" variant="outline" disabled={saving || !!reason} onClick={() => exec(t.key, { action: "pushToGitHub", name: p.name, target: t.key, id: id.trim() })}>
+                <Button size="sm" variant="outline" disabled={saving || !!reason} onClick={() => exec(t.key, { action: "pushToGitHub", name: p.name, target: t.key, id: id.trim(), logoUrls })}>
                   {busy === t.key ? <Loader2 className="w-4 h-4 animate-spin" /> : <Github className="w-4 h-4" />}
                   {done.get(t.key) ? "もう一度反映" : "反映"}
                 </Button>

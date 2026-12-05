@@ -2,10 +2,10 @@
 
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { AlertTriangle, ArrowLeft, CalendarPlus, CheckCircle2, Circle, Clock, Loader2, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { fetchPartnerLogs, type AdminAction } from "@/lib/admin/api"
+import { fetchPartnerLogs, postAction, type AdminAction } from "@/lib/admin/api"
 import {
   ACTIVE_STAGES, CHECKLISTS, INTERNAL_CHECKS, POSTPONE_ALERT, PUBLISH_STEPS, REVIEW_RESULTS, STAGES, SUPERVISOR_LIMIT,
   addDays, addMonths, formatJa, isOn, parseDate, toISODate, todayISO, type LogEntry, type Partner,
@@ -547,31 +547,69 @@ function PublishChecks({ p }: { p: Partner }) {
 
 /* ─────────── チェックリスト（p.21・p.24） ─────────── */
 
+/**
+ * チェックはすぐ画面に出し、保存は裏で送る（一覧の読み直しを待たない）。
+ * 続けて押したときは、送信中のものが終わってから最新の状態をまとめて1回送る
+ */
 function Checklists({ p }: { p: Partner }) {
-  const { run, saving } = useAdmin()
+  const { setNotice } = useAdmin()
+  const [local, setLocal] = useState<Record<string, boolean> | null>(null)
+  const sending = useRef(false)
+  const queued = useRef<Record<string, boolean> | null>(null)
+  const confirmed = useRef<Record<string, boolean>>(p.checklist)
+  // 別の団体に移ったら、画面の状態を捨てる
+  useEffect(() => {
+    setLocal(null)
+    queued.current = null
+    confirmed.current = p.checklist
+  }, [p.name]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const send = async (state: Record<string, boolean>) => {
+    sending.current = true
+    try {
+      await postAction({ action: "setProgress", name: p.name, fields: { チェック: JSON.stringify(state) }, log: false })
+      confirmed.current = state
+    } catch (e) {
+      // 保存できなかったら、最後に保存できた状態に戻す
+      queued.current = null
+      setLocal(confirmed.current)
+      setNotice({ kind: "error", text: `チェックを保存できませんでした：${e instanceof Error ? e.message : String(e)}` })
+    } finally {
+      sending.current = false
+    }
+    const next = queued.current
+    queued.current = null
+    if (next) send(next)
+  }
+
   if (p.stage === "sales" || p.stage === "declined") return null
+  const checklist = local ?? p.checklist
   const toggle = (key: string, v: boolean) => {
-    const next = { ...p.checklist, [key]: v }
+    // 初めて押したときは、いまの一覧の状態を「保存済み」とする（失敗したらここに戻す）
+    if (!local) confirmed.current = p.checklist
+    const next = { ...checklist, [key]: v }
     if (!v) delete next[key]
-    run({ action: "setProgress", name: p.name, fields: { チェック: JSON.stringify(next) }, log: false }).catch(() => {})
+    setLocal(next)
+    if (sending.current) queued.current = next
+    else send(next)
   }
   return (
     <Panel title="担当者用チェックリスト">
       <div className="grid gap-5 md:grid-cols-2">
         {CHECKLISTS.map((list) => {
           const items = list.items.filter((i) => !i.supervisor || p.needsSupervisor)
-          const done = items.filter((i) => p.checklist[i.key]).length
+          const done = items.filter((i) => checklist[i.key]).length
           return (
             <div key={list.title} className={cn(list.page === "p.21" && "md:col-span-2")}>
               <h3 className="text-sm font-bold mb-1 flex items-center gap-2">
                 {list.title}
                 <span className="text-xs font-normal text-muted-foreground">
-                  {list.page}｜{done}/{items.length}
+                  {done}/{items.length}
                 </span>
               </h3>
               <div className={cn("-mx-3", list.page === "p.21" && "grid md:grid-cols-2")}>
                 {items.map((i) => (
-                  <CheckRow key={i.key} checked={!!p.checklist[i.key]} disabled={saving} onChange={(v) => toggle(i.key, v)}>
+                  <CheckRow key={i.key} checked={!!checklist[i.key]} onChange={(v) => toggle(i.key, v)}>
                     {i.label}
                   </CheckRow>
                 ))}
