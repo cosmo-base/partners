@@ -3,7 +3,7 @@
 export type Progress = Partial<Record<
   | "団体名" | "担当者" | "申請日" | "受付完了日" | "審査結果" | "審査日" | "審査_上長確認"
   | "締結連絡日" | "原稿送付日" | "原稿_上長確認" | "原稿承認日"
-  | "公表予定日" | "当初公表予定日" | "延期回数" | "チェック" | "メモ" | "確認文書" | "団体フォルダ" | "締結画像" | "締結画像②" | "Discord招待リンク" | "パートナー一覧" | "note記事" | "ロゴPNG" | "GitHub反映" | "更新日時",
+  | "公表予定日" | "当初公表予定日" | "延期回数" | "チェック" | "メモ" | "確認文書" | "団体フォルダ" | "締結画像" | "締結画像②" | "Discord招待リンク" | "パートナー一覧" | "note記事" | "ロゴPNG" | "GitHub反映" | "申請名" | "更新日時",
   string | boolean
 >>
 
@@ -91,9 +91,25 @@ export function allResponses(data: AdminData | null): FormResponse[] {
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
 }
 
-/** 団体ごとの回答と、どの団体にも結び付かない回答に分ける */
+/** 団体につなげた申請名（admin_進捗 の「申請名」。略称で登録した団体と、申請の正式名を結び付ける） */
+export function aliasesOf(p: Partner): string[] {
+  return String(p.progress["申請名"] ?? "").split(/\n+/).map((s) => s.trim()).filter(Boolean)
+}
+
+/** 回答の団体名に近い団体（どちらかの名前がもう一方に含まれる）。つなげる先の候補 */
+export function suggestPartners(name: string, partners: Partner[]): Partner[] {
+  const key = normalizeOrgName(name)
+  if (!key) return []
+  return partners.filter((p) => {
+    const k = normalizeOrgName(p.name)
+    return k.length >= 2 && (key.includes(k) || k.includes(key))
+  })
+}
+
+/** 団体ごとの回答と、どの団体にも結び付かない回答に分ける（団体名が同じものを先に、次に申請名で） */
 export function groupResponses(data: AdminData | null, partners: Partner[]) {
   const byKey = new Map<string, string>()
+  for (const p of partners) for (const a of aliasesOf(p)) byKey.set(normalizeOrgName(a), p.name)
   for (const p of partners) byKey.set(normalizeOrgName(p.name), p.name)
   const byPartner = new Map<string, FormResponse[]>()
   const unmatched: FormResponse[] = []

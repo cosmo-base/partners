@@ -2,16 +2,16 @@
 
 import Link from "next/link"
 import { useMemo, useState, type ReactNode } from "react"
-import { ChevronDown, ExternalLink, FileText, Inbox, Plus } from "lucide-react"
+import { ChevronDown, ExternalLink, FileText, Inbox, Link2, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
-  FORM_KEYS, FORM_SUMMARY, addDays, formatShort, groupResponses, parseDate, toISODate,
+  FORM_KEYS, FORM_SUMMARY, addDays, aliasesOf, formatShort, groupResponses, parseDate, suggestPartners, toISODate,
   type FormKey, type FormResponse, type Partner,
 } from "@/lib/admin/model"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
 import { partnerHref } from "./dashboard"
-import { Panel, Tag } from "./ui"
+import { Panel, Tag, inputClass } from "./ui"
 
 /** 回答を団体ごとにまとめる（data・partners が変わったときだけ計算） */
 export function useFormResponses() {
@@ -35,8 +35,9 @@ export function PartnerForms({ p }: { p: Partner }) {
       title={<><Inbox className="w-4 h-4 text-primary" /> フォームの回答</>}
       aside={<span className="text-xs text-muted-foreground">{list.length}件</span>}
     >
+      <Aliases p={p} />
       {list.length === 0 ? (
-        <p className="text-sm text-muted-foreground">この団体の回答はありません（企業・団体名で照合しています）。</p>
+        <p className="text-sm text-muted-foreground">この団体の回答はありません（企業・団体名で照合しています。申請の団体名が違うときは、ダッシュボードの「団体に結び付かない回答」からこの団体につなげられます）。</p>
       ) : (
         <div className="space-y-2">
           {list.map((r, i) => (
@@ -51,6 +52,63 @@ export function PartnerForms({ p }: { p: Partner }) {
         </div>
       )}
     </Panel>
+  )
+}
+
+/** この団体につなげた申請名（外せる） */
+function Aliases({ p }: { p: Partner }) {
+  const { run, saving } = useAdmin()
+  const aliases = aliasesOf(p)
+  if (!aliases.length) return null
+  const remove = (a: string) => {
+    if (!confirm(`申請名「${a}」をこの団体から外しますか？（その名前の回答は「団体に結び付かない回答」に戻ります）`)) return
+    run({ action: "setProgress", name: p.name, fields: { 申請名: aliases.filter((x) => x !== a).join("\n") }, label: "申請名を外した" }).catch(() => {})
+  }
+  return (
+    <p className="text-xs text-muted-foreground mb-3 flex flex-wrap items-center gap-1.5">
+      <Link2 className="w-3.5 h-3.5" /> つなげた申請名：
+      {aliases.map((a) => (
+        <span key={a} className="inline-flex items-center gap-1 rounded bg-secondary/60 px-1.5 py-0.5 text-foreground">
+          {a}
+          <button type="button" disabled={saving} onClick={() => remove(a)} aria-label={`${a} を外す`} className="hover:text-destructive">
+            <X className="w-3 h-3" />
+          </button>
+        </span>
+      ))}
+    </p>
+  )
+}
+
+/** 結び付かない回答を、営業リストの団体（略称など）につなげる。候補（名前が含まれる団体）を先に出す */
+function LinkToPartner({ r }: { r: FormResponse }) {
+  const { run, saving, partners } = useAdmin()
+  const suggested = suggestPartners(r.name, partners)
+  const others = partners.filter((p) => !suggested.includes(p)).sort((a, b) => a.name.localeCompare(b.name, "ja"))
+  const [pick, setPick] = useState(suggested[0]?.name ?? "")
+  const link = () => {
+    const p = partners.find((x) => x.name === pick)
+    if (!p) return
+    const aliases = aliasesOf(p)
+    if (aliases.includes(r.name)) return
+    run({ action: "setProgress", name: p.name, fields: { 申請名: [...aliases, r.name].join("\n") }, label: "申請名をつなげた" }).catch(() => {})
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <select className={cn(inputClass, "w-auto max-w-full")} value={pick} onChange={(e) => setPick(e.target.value)} aria-label="つなげる団体">
+        <option value="">営業リストの団体を選ぶ</option>
+        {suggested.length > 0 && (
+          <optgroup label="候補（名前が近い）">
+            {suggested.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+          </optgroup>
+        )}
+        <optgroup label="すべての団体">
+          {others.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+        </optgroup>
+      </select>
+      <Button size="sm" variant="outline" disabled={saving || !pick} onClick={link}>
+        <Link2 className="w-4 h-4" /> この団体につなげる
+      </Button>
+    </span>
   )
 }
 
@@ -80,6 +138,7 @@ function RecordApplication({ p, r }: { p: Partner; r: FormResponse }) {
 
 export function FormsOverview() {
   const { data } = useAdmin()
+  const { partners } = useAdmin()
   const { byPartner, unmatched } = useFormResponses()
   const [showAll, setShowAll] = useState(false)
   if (!data?.forms) return null
@@ -134,11 +193,22 @@ export function FormsOverview() {
         ) : (
           <>
             <p className="text-xs text-muted-foreground mb-3">
-              企業・団体名が営業リストのどの団体とも一致しない回答です。新しい申請なら営業リストに追加し、表記違いならシートの団体名をそろえてください。
+              企業・団体名が営業リストのどの団体とも一致しない回答です。営業リストに略称などで入っている団体なら「この団体につなげる」、新しい申請なら営業リストに追加してください。
             </p>
             <div className="space-y-2">
               {shown.map((r, i) => (
-                <ResponseCard key={`${r.form}-${r.timestamp}-${i}`} r={r} showName action={r.form === "join" && r.name ? <AddFromApplication r={r} /> : null} />
+                <ResponseCard
+                  key={`${r.form}-${r.timestamp}-${i}`}
+                  r={r}
+                  showName
+                  hint={r.name && suggestPartners(r.name, partners).length ? `候補：${suggestPartners(r.name, partners).map((p) => p.name).join("、")}` : ""}
+                  action={r.name ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <LinkToPartner r={r} />
+                      {r.form === "join" && <AddFromApplication r={r} />}
+                    </span>
+                  ) : null}
+                />
               ))}
             </div>
             {unmatched.length > shown.length && (
@@ -176,7 +246,7 @@ function AddFromApplication({ r }: { r: FormResponse }) {
 
 /* ─────────── 回答1件 ─────────── */
 
-function ResponseCard({ r, defaultOpen = false, showName = false, action }: { r: FormResponse; defaultOpen?: boolean; showName?: boolean; action?: ReactNode }) {
+function ResponseCard({ r, defaultOpen = false, showName = false, action, hint }: { r: FormResponse; defaultOpen?: boolean; showName?: boolean; action?: ReactNode; hint?: string }) {
   const [open, setOpen] = useState(defaultOpen)
   const summary = FORM_SUMMARY[r.form].map((k) => r.fields[k]).filter(Boolean).join("・")
   const entries = Object.entries(r.fields)
@@ -187,6 +257,7 @@ function ResponseCard({ r, defaultOpen = false, showName = false, action }: { r:
         <span className="min-w-0 truncate">
           {showName && <span className="font-bold mr-2">{r.name || "（団体名なし）"}</span>}
           <span className="text-muted-foreground">{summary}</span>
+          {hint && <span className="block text-xs text-cream">{hint}</span>}
         </span>
         <span className="ml-auto text-xs text-muted-foreground tabular-nums whitespace-nowrap">{r.timestamp}</span>
         <ChevronDown className={cn("w-4 h-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
