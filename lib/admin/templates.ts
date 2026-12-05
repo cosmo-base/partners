@@ -1,5 +1,5 @@
 import { LINKS } from "@/lib/config"
-import { ANNOUNCE_LINKS, PARTNER_PAGE_GUIDE } from "./announcement"
+import { ANNOUNCE_LINKS, PARTNER_PAGE_GUIDE, PUBLISH_TIME } from "./announcement"
 import { addDays, formatJa, parseDate } from "./model"
 
 // パートナー連携マニュアル v3.0 p.11・12・20 の文面例と、p.14・18 の項目から作った承認通知・原稿確認依頼
@@ -65,8 +65,8 @@ export function reminderMail(name: string, sentAt: string, before: string, after
 ${sent ? `${sent.getMonth() + 1}月${sent.getDate()}日` : "【MM月DD日】"}にお送りした掲載原稿について、ご確認の状況はいかがでしょうか。
 
 ご承認をいただくまで公表は行わないため、公表予定日を下記のとおり変更いたしました。
-■ 変更前：${before ? formatJa(before, false) : "【YYYY年MM月DD日】"}
-■ 変更後：${after ? formatJa(after, false) : "【YYYY年MM月DD日】"}
+■ 変更前：${before ? `${formatJa(before, false)} ${PUBLISH_TIME}` : "【YYYY年MM月DD日】"}
+■ 変更後：${after ? `${formatJa(after, false)} ${PUBLISH_TIME}` : "【YYYY年MM月DD日】"}
 ■ 新しいご確認期限：${cutoff}
 
 お忙しいところ恐れ入りますが、ご確認のうえご返信いただけますと幸いです。
@@ -91,7 +91,7 @@ export function approvalMail(name: string, signDate: string, publishDate: string
 審査の結果、パートナーとして締結させていただくこととなりましたので、ご連絡いたします。
 
 ■ 締結日：${signDate ? formatJa(signDate, false) : "【YYYY年MM月DD日】"}
-■ 公表予定日：${publishDate ? formatJa(publishDate, false) : "【YYYY年MM月DD日】"}
+■ 公表予定日：${publishDate ? `${formatJa(publishDate, false)} ${PUBLISH_TIME}` : "【YYYY年MM月DD日】"}
 公表日はCosmo Baseからのご提案です。ご都合が悪い場合はお知らせください。
 
 ■ パートナー団体専用ページ

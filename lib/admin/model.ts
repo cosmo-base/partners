@@ -38,7 +38,7 @@ export type AdminData = {
   /** /admin の「設定」で変えられる項目（管理シートの admin_設定 タブ。GAS v2.9 以降） */
   settings?: { key: string; value: string; note: string }[]
   /** 確認文書の差出人・投稿文の運営紹介（GAS v2.8 以降） */
-  announceText?: { sender: string; cbProfile: string }
+  announceText?: { sender: string; cbProfile: string; inviteStudent?: string; inviteCompany?: string }
 }
 
 export type GitHubTarget = { key: string; label: string; repo: string; path: string; ready: boolean }
@@ -383,7 +383,6 @@ export const CHECKLISTS: { title: string; page: string; items: { key: string; la
       { key: "final_basic", label: "団体名・ロゴ・URL・締結日が正しい" },
       { key: "final_links", label: "すべての媒体の内容とリンクが一致している" },
       { key: "final_images", label: "画像は横長（①）・縦長（②）の両方を確認した" },
-      { key: "final_owners", label: "各媒体の公開担当と公開時刻を共有した" },
       { key: "final_sheet", label: "公開日・内部手続きのチェックが最新になっている" },
     ],
   },
