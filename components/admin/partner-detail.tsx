@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { AlertTriangle, ArrowLeft, CalendarPlus, CheckCircle2, Circle, Clock, Loader2, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { fetchPartnerLogs, postAction, type AdminAction } from "@/lib/admin/api"
@@ -476,20 +476,74 @@ function PostponeButton({ p }: { p: Partner }) {
 
 /* ─────────── 情報公開タブのチェック ─────────── */
 
+/**
+ * 情報公開タブのチェックは、押したらすぐ画面に出し、保存は裏で1つずつ順に送る（一覧の読み直しを待たない）。
+ * 画面だけの状態（団体名 → { 列: 値 }）は、一覧の値が追いついたら消す。保存できなければ一覧の値に戻す
+ */
+const publishCheckStore = {
+  overrides: new Map<string, Record<string, boolean>>(),
+  listeners: new Set<() => void>(),
+  chain: Promise.resolve(),
+  version: 0,
+  emit() {
+    this.version++
+    this.listeners.forEach((l) => l())
+  },
+  subscribe(l: () => void) {
+    publishCheckStore.listeners.add(l)
+    return () => publishCheckStore.listeners.delete(l)
+  },
+}
+
+function usePublishChecks(p: Partner) {
+  const { setNotice } = useAdmin()
+  useSyncExternalStore(publishCheckStore.subscribe, () => publishCheckStore.version, () => 0)
+  const server = p.raw.publish?.checks ?? {}
+  const override = publishCheckStore.overrides.get(p.name) ?? {}
+  // 一覧の値が追いついた列は、画面だけの状態から外す
+  useEffect(() => {
+    const o = publishCheckStore.overrides.get(p.name)
+    if (!o) return
+    const left = Object.fromEntries(Object.entries(o).filter(([c, v]) => !!server[c] !== v))
+    if (Object.keys(left).length === Object.keys(o).length) return
+    if (Object.keys(left).length) publishCheckStore.overrides.set(p.name, left)
+    else publishCheckStore.overrides.delete(p.name)
+    publishCheckStore.emit()
+  })
+  const checks: Record<string, boolean> = { ...server, ...override }
+  const toggle = (column: string, value: boolean) => {
+    const name = p.name
+    publishCheckStore.overrides.set(name, { ...(publishCheckStore.overrides.get(name) ?? {}), [column]: value })
+    publishCheckStore.emit()
+    publishCheckStore.chain = publishCheckStore.chain.then(() =>
+      postAction({ action: "setCheck", name, column, value }).then(
+        () => undefined,
+        (e) => {
+          // この列を最後に押した値のままなら、一覧の値に戻す
+          const o = publishCheckStore.overrides.get(name)
+          if (o && o[column] === value) {
+            delete o[column]
+            if (!Object.keys(o).length) publishCheckStore.overrides.delete(name)
+            publishCheckStore.emit()
+          }
+          setNotice({ kind: "error", text: `チェックを保存できませんでした（${column}）：${e instanceof Error ? e.message : String(e)}` })
+        },
+      ),
+    )
+  }
+  return { checks, toggle, pending: Object.keys(override).length > 0 }
+}
+
 function InternalChecks({ p, columns }: { p: Partner; columns: readonly string[] }) {
-  const { run, saving, data } = useAdmin()
+  const { data } = useAdmin()
+  const { checks, toggle } = usePublishChecks(p)
   const available = data?.publishChecks ?? []
   return (
     <div className="rounded-lg border border-border/60 -mx-1">
       {columns
         .filter((c) => available.includes(c))
         .map((c) => (
-          <CheckRow
-            key={c}
-            checked={!!p.raw.publish?.checks[c]}
-            disabled={saving}
-            onChange={(v) => run({ action: "setCheck", name: p.name, column: c, value: v }).catch(() => {})}
-          >
+          <CheckRow key={c} checked={!!checks[c]} onChange={(v) => toggle(c, v)}>
             {c}
           </CheckRow>
         ))}
@@ -498,10 +552,10 @@ function InternalChecks({ p, columns }: { p: Partner; columns: readonly string[]
 }
 
 function PublishChecks({ p }: { p: Partner }) {
-  const { run, saving, data } = useAdmin()
+  const { data } = useAdmin()
+  const { checks, toggle, pending } = usePublishChecks(p)
   const available = data?.publishChecks ?? []
   if (!p.raw.publish && !["contract", "production", "proof", "publish", "done"].includes(p.stage)) return null
-  const checks = p.raw.publish?.checks ?? {}
   const externalDone = PUBLISH_STEPS.flatMap((s) => s.columns).filter((c) => available.includes(c))
   const doneCount = externalDone.filter((c) => checks[c]).length
 
@@ -510,11 +564,11 @@ function PublishChecks({ p }: { p: Partner }) {
       title="情報公開タブ"
       aside={<span className="text-xs text-muted-foreground">外部公開 {doneCount}/{externalDone.length}</span>}
     >
-      {!p.raw.publish && <p className="text-xs text-cream mb-3">情報公開タブにまだ行がありません。チェックを入れると行を追加します。</p>}
+      {!p.raw.publish && !pending && <p className="text-xs text-cream mb-3">情報公開タブにまだ行がありません。チェックを入れると行を追加します。</p>}
       <h3 className="text-xs font-bold text-muted-foreground mb-1">内部手続き</h3>
       <div className="grid sm:grid-cols-3 -mx-1 mb-4">
         {INTERNAL_CHECKS.filter((c) => available.includes(c)).map((c) => (
-          <CheckRow key={c} checked={!!checks[c]} disabled={saving} onChange={(v) => run({ action: "setCheck", name: p.name, column: c, value: v }).catch(() => {})}>
+          <CheckRow key={c} checked={!!checks[c]} onChange={(v) => toggle(c, v)}>
             {c}
           </CheckRow>
         ))}
@@ -532,7 +586,7 @@ function PublishChecks({ p }: { p: Partner }) {
               {step.columns
                 .filter((c) => available.includes(c))
                 .map((c) => (
-                  <CheckRow key={c} checked={!!checks[c]} disabled={saving} onChange={(v) => run({ action: "setCheck", name: p.name, column: c, value: v }).catch(() => {})}>
+                  <CheckRow key={c} checked={!!checks[c]} onChange={(v) => toggle(c, v)}>
                     {c}
                   </CheckRow>
                 ))}
