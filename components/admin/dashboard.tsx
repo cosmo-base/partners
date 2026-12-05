@@ -8,7 +8,7 @@ import { ACTIVE_STAGES, STAGES, formatShort, isOn, todayISO, type Partner, type 
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
 import { FormsOverview } from "./form-responses"
-import { Panel, StageBadge, Tag, inputClass } from "./ui"
+import { Panel, StageBadge, StatusSelect, Tag, inputClass } from "./ui"
 
 type Filter = "active" | "sales" | "closed" | "all" | StageKey
 
@@ -286,21 +286,19 @@ function AddPartnerForm({ owners, onDone }: { owners: string[]; onDone: (name: s
           <span className="text-muted-foreground">団体名</span>
           <input required className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className="text-sm space-y-1">
+        <div className="text-sm space-y-1">
           <span className="text-muted-foreground">連絡状況</span>
-          <select
-            className={inputClass}
+          <StatusSelect
+            label="連絡状況"
             value={status}
-            onChange={(e) => {
-              setStatus(e.target.value)
-              if (e.target.value === "申請" && !appliedAt) setAppliedAt(todayISO())
+            options={data?.statusOptions ?? []}
+            notes={data?.statusNotes}
+            onChange={(v) => {
+              setStatus(v)
+              if (v === "申請" && !appliedAt) setAppliedAt(todayISO())
             }}
-          >
-            {(data?.statusOptions ?? []).map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
+          />
+        </div>
         <label className="text-sm space-y-1">
           <span className="text-muted-foreground">担当者</span>
           <input className={inputClass} list="owner-list" value={owner} onChange={(e) => setOwner(e.target.value)} />

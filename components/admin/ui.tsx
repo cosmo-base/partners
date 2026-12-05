@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
-import { Check, Copy } from "lucide-react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { Check, ChevronDown, Copy } from "lucide-react"
 import { STAGES, type StageKey } from "@/lib/admin/model"
 import { cn } from "@/lib/utils"
 
@@ -65,6 +65,78 @@ export function CopyButton({ text, label = "コピー" }: { text: string; label?
       {copied ? <Check className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5" />}
       {copied ? "コピーしました" : label}
     </button>
+  )
+}
+
+/**
+ * 連絡状況の選択。開いた一覧には「状況：意味」を出し、選んだあとは状況だけを出す
+ * （ふつうの select では、選んだあとの表示と選択肢の文を変えられないため）
+ */
+export function StatusSelect({
+  value, options, notes, onChange, disabled, allowEmpty, className, label,
+}: {
+  value: string
+  options: string[]
+  notes?: Record<string, string>
+  onChange: (v: string) => void
+  disabled?: boolean
+  /** 空欄（未選択）も選べる */
+  allowEmpty?: boolean
+  className?: string
+  label?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener("mousedown", close)
+    document.addEventListener("keydown", close)
+    return () => {
+      document.removeEventListener("mousedown", close)
+      document.removeEventListener("keydown", close)
+    }
+  }, [open])
+  const items = [...(allowEmpty ? [""] : []), ...options]
+  const pick = (v: string) => {
+    setOpen(false)
+    if (v !== value) onChange(v)
+  }
+  return (
+    <div ref={box} className={cn("relative", className)}>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => setOpen(!open)}
+        className={cn(inputClass, "flex items-center justify-between gap-2 text-left")}
+      >
+        <span className={cn(!value && "text-muted-foreground")}>{value || "（空欄）"}</span>
+        <ChevronDown className="w-4 h-4 shrink-0 text-muted-foreground" />
+      </button>
+      {open && (
+        <ul role="listbox" className="absolute z-30 mt-1 w-max min-w-full max-w-[min(26rem,90vw)] rounded-md border border-border bg-background shadow-lg py-1">
+          {items.map((o) => (
+            <li key={o || "(empty)"}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={o === value}
+                onClick={() => pick(o)}
+                className={cn("w-full text-left px-3 py-1.5 text-sm hover:bg-secondary/70", o === value && "bg-secondary/50 font-bold")}
+              >
+                {o || "（空欄）"}
+                {o && notes?.[o] && notes[o] !== o && <span className="text-xs text-muted-foreground font-normal">：{notes[o]}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
