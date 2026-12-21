@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { ExternalLink, FileText, FolderOpen, ImageIcon, Loader2, RotateCcw, Wand2 } from "lucide-react"
+import { ChevronDown, ExternalLink, FileText, FolderOpen, ImageIcon, Loader2, RotateCcw, Wand2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ANNOUNCE_TONES, buildAnnouncement, inviteCode, xLength, type AnnounceSection, type AnnounceTone } from "@/lib/admin/announcement"
 import { formatShort, type Partner } from "@/lib/admin/model"
@@ -227,13 +227,18 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
   )
 }
 
+/** 下書きの1項目。見出しを押すと折りたためる */
 function SectionEditor({ section, onChange }: { section: AnnounceSection; onChange: (text: string) => void }) {
+  const [open, setOpen] = useState(true)
   const length = section.limit ? xLength(section.text) : section.text.length
   const over = section.limit && length > section.limit
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2">
-        <h3 className="text-sm font-bold">{section.heading}</h3>
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex items-center gap-1 text-left hover:text-primary">
+          <ChevronDown className={cn("w-4 h-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+          <h3 className="text-sm font-bold">{section.heading}</h3>
+        </button>
         <span className={cn("text-xs tabular-nums", over ? "text-destructive font-bold" : "text-muted-foreground")}>
           {length}
           {section.limit ? ` / ${section.limit}字` : "字"}
@@ -242,12 +247,14 @@ function SectionEditor({ section, onChange }: { section: AnnounceSection; onChan
           <CopyButton text={section.text} />
         </span>
       </div>
-      <textarea
-        className={cn(inputClass, "h-auto min-h-24 py-2 font-[inherit] leading-relaxed resize-y")}
-        rows={Math.min(24, Math.max(4, section.text.split("\n").length + 1))}
-        value={section.text}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      {open && (
+        <textarea
+          className={cn(inputClass, "h-auto min-h-24 py-2 font-[inherit] leading-relaxed resize-y")}
+          rows={Math.min(24, Math.max(4, section.text.split("\n").length + 1))}
+          value={section.text}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
     </div>
   )
 }

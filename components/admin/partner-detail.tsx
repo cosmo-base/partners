@@ -779,12 +779,12 @@ function Deadlines({ p }: { p: Partner }) {
   )
 }
 
-const DATE_FIELDS = ["申請日", "受付完了日", "審査日", "締結連絡日", "原稿送付日", "原稿承認日", "公表予定日"] as const
+const DATE_FIELDS = ["申請日", "受付完了日", "審査日", "締結日", "締結連絡日", "原稿送付日", "原稿承認日", "公表予定日"] as const
 
 function ProgressEditor({ p }: { p: Partner }) {
   const { run, saving } = useAdmin()
   const initial = () => ({
-    ...Object.fromEntries(DATE_FIELDS.map((f) => [f, f === "申請日" ? p.appliedAt : f === "公表予定日" ? p.plannedPublish : String(p.progress[f] || "")])),
+    ...Object.fromEntries(DATE_FIELDS.map((f) => [f, f === "申請日" ? p.appliedAt : f === "締結日" ? p.signDate : f === "公表予定日" ? p.plannedPublish : String(p.progress[f as keyof typeof p.progress] || "")])),
     審査結果: p.reviewResult,
     メモ: String(p.progress.メモ || ""),
   })
@@ -823,7 +823,7 @@ function ProgressEditor({ p }: { p: Partner }) {
           <textarea className={cn(inputClass, "h-20 py-2")} value={form.メモ} onChange={(e) => setForm({ ...form, メモ: e.target.value })} />
         </label>
         <p className="text-xs text-muted-foreground">
-          公表予定日は営業リスト・情報公開タブの「公開日」にもそろえて書きます。延期回数：{p.postponeCount}回
+          締結日は営業リスト・情報公開タブの「締結日」に、公表予定日は「公開日」にそろえて書きます。延期回数：{p.postponeCount}回
           {p.progress.当初公表予定日 ? `（当初 ${formatJa(String(p.progress.当初公表予定日), false)}）` : ""}
         </p>
         <div className="flex justify-end gap-2">

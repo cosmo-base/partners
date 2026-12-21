@@ -140,7 +140,6 @@ export function buildAnnouncement({ name, fields, signDate, publishDate, discord
     .filter(Boolean)
   const xHandle = handleOf(x, /x\.com|twitter\.com/) || x
   const instaHandle = handleOf(insta, /instagram\.com/) || insta
-  const logos = pick(fields, "ロゴ画像URL")
 
   const accountLine = (handle: string) => (handle ? `\n\n👇${short}様のアカウントはこちら！\n${handle}` : "")
   const hashtags = (...extra: string[]) => ["#CosmoBase", ...extra, tag, "#宇宙", "#パートナーシップ", kind ? `#${kind.replace(/\s/g, "")}` : ""].filter(Boolean).join(" ")
@@ -262,8 +261,7 @@ ${hashtags("#FSIF")}`),
       id: "images",
       heading: "画像",
       text: tidy(`パートナー締結紹介画像①：X、HP、note の投稿で使用する。
-パートナー締結紹介画像②：Instagram の投稿で使用する。
-${logos ? `\n申請時のロゴ画像：\n${logos}` : ""}`),
+パートナー締結紹介画像②：Instagram の投稿で使用する。`),
     },
   ]
 }
