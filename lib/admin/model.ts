@@ -387,12 +387,12 @@ export const CHECKLISTS: { title: string; page: string; items: { key: string; la
     title: "制作〜公表",
     page: "p.24",
     items: [
-      { key: "discordInvite", label: "団体ごとの Discord 招待リンクを発行して入力" },
+      { key: "discordInvite", label: "団体ごとの Discord 招待リンクを在庫から割り当て" },
       { key: "folderImages", label: "団体フォルダを用意し、締結画像①②を作成" },
       { key: "draftDoc", label: "「締結の確認・投稿文」で下書きを直し、Google ドキュメントにして誤字・リンク・日付・画像を確認" },
       { key: "draftSupervisor", label: "上長確認（担当5団体目まで）", supervisor: true },
       { key: "pdfSent", label: "ドキュメントを PDF にして「承認通知・原稿確認依頼」メールで送付" },
-      { key: "approved", label: "HP・note原稿の承認を受領" },
+      { key: "approved", label: "原稿（HP・note）とSNSの投稿文・画像の承認を受領" },
       { key: "publishAll", label: "「公表の作業」で全媒体を同日に公開し、表示を確認" },
       { key: "sheetUpdated", label: "管理シートのチェック・連絡状況を更新" },
     ],
@@ -401,7 +401,7 @@ export const CHECKLISTS: { title: string; page: string; items: { key: string; la
     title: "公表前の最終チェック",
     page: "p.21",
     items: [
-      { key: "final_approval", label: "HP・note原稿の承認を期限までに受け取っている" },
+      { key: "final_approval", label: "原稿（HP・note）とSNSの投稿文・画像の承認を期限までに受け取っている" },
       { key: "final_basic", label: "団体名・ロゴ・URL・締結日が正しい" },
       { key: "final_links", label: "すべての媒体の内容とリンクが一致している" },
       { key: "final_images", label: "画像は横長（①）・縦長（②）の両方を確認した" },
@@ -413,6 +413,15 @@ export const CHECKLISTS: { title: string; page: string; items: { key: string; la
 /* ─────────── 情報公開タブのチェック列（マニュアル p.16・p.22） ─────────── */
 
 export const INTERNAL_CHECKS = ["画像作成", "投稿文作成&送付", "投稿文承認"] as const
+
+/** 情報公開タブの列名を、画面で読みやすくしたもの（シートの見出しは変えない） */
+export const CHECK_LABELS: Record<string, string> = {
+  "投稿文作成&送付": "投稿文を作成して送付",
+  "投稿文承認": "投稿文の承認",
+  FSIF_HP: "FSIF HP", CB_HP: "CB HP", CBパートナー: "CB パートナーページ", CB_note: "CB note",
+  CB_X: "CB X", CB_Instagram: "CB Instagram", CB_Instagram_story: "CB Instagram ストーリー",
+  FSIF_X: "FSIF X", FSIF_Instagram: "FSIF Instagram", CB_Disco: "CB Discord",
+}
 
 /** 公表当日の順番どおり */
 export const PUBLISH_STEPS: { columns: string[]; label: string; owner: string }[] = [

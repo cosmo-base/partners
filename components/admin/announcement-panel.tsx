@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { ChevronDown, Download, ExternalLink, FileText, FolderOpen, ImageIcon, Loader2, RotateCcw, Wand2 } from "lucide-react"
+import { useState, type ReactNode } from "react"
+import { Check, ChevronDown, Download, ExternalLink, FileDown, FileText, FolderOpen, ImageIcon, Loader2, RotateCcw, Save, Wand2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ANNOUNCE_HEADINGS, ANNOUNCE_TONES, NOTE_PLACEHOLDER, buildAnnouncement, inviteCode, sectionsFromDoc, xLength, type AnnounceSection, type AnnounceTone } from "@/lib/admin/announcement"
 import { fetchConfirmDoc } from "@/lib/admin/api"
@@ -9,7 +9,8 @@ import { formatShort, type Partner } from "@/lib/admin/model"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
 import { useFormResponses } from "./form-responses"
-import { CopyButton, Panel, inputClass } from "./ui"
+import { JumpTo } from "./sections"
+import { CopyButton, Panel, Tag, inputClass } from "./ui"
 
 /** 団体の詳細：パートナー申請の回答から「パートナー締結に関する確認」と投稿文の下書きを作る */
 export function AnnouncementPanel({ p }: { p: Partner }) {
@@ -17,8 +18,11 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
   const { byPartner } = useFormResponses()
   const applications = (byPartner.get(p.name) ?? []).filter((r) => r.form === "join")
   const [pick, setPick] = useState(0)
-  const [signDate, setSignDate] = useState(p.signDate || p.appliedAt)
-  const [publishDate, setPublishDate] = useState(p.plannedPublish)
+  // ここで変えるまでは、記録してある日付（「日付・進捗の記録」で直したらそれ）を使う
+  const [signDateEdit, setSignDate] = useState<string | null>(null)
+  const [publishDateEdit, setPublishDate] = useState<string | null>(null)
+  const signDate = signDateEdit ?? (p.signDate || p.appliedAt)
+  const publishDate = publishDateEdit ?? p.plannedPublish
   const savedInvite = String(p.progress["Discord招待リンク"] || "")
   const [invite, setInvite] = useState(savedInvite)
   const [tone, setTone] = useState<AnnounceTone>("formal")
@@ -29,8 +33,12 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
   const [sections, setSections] = useState<AnnounceSection[] | null>(null)
   const [docUrl, setDocUrl] = useState("")
   const savedDoc = String(p.progress["確認文書"] || "")
-  // 確認文書から取り込んだ下書きか（正本はドキュメント。ここからは作り直さない）
-  const [fromDoc, setFromDoc] = useState(false)
+  const hasDoc = !!(docUrl || savedDoc)
+  // 確認文書から読み込んだときの文章。raw は書き戻すときに、ドキュメントが変わっていないか確かめるのに使う
+  const [loaded, setLoaded] = useState<{ raw: DocBlock[]; shown: AnnounceSection[] } | null>(null)
+  const changes = loaded && sections
+    ? sections.flatMap((s, index) => (tidyText(s.text) === tidyText(loaded.shown[index].text) ? [] : [{ index, heading: s.heading, before: loaded.raw[index].text, text: s.text }]))
+    : []
   const [importing, setImporting] = useState(false)
   // 用意した直後は結果の URL を使う（一覧の読み直しを待たずにボタンを切り替える）
   const [madeFolder, setMadeFolder] = useState("")
@@ -75,7 +83,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
     if (inviteTakenBy && !confirm(`この招待リンクは「${inviteTakenBy}」で使っています。団体ごとに別のリンクを作ってください。\nこのまま下書きを作りますか？`)) return
     if (sections && !confirm("いまの下書き（直した内容を含む）を作り直しますか？")) return
     setSections(buildAnnouncement({ name: application?.name || p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite, noteUrl: String(p.progress["note記事"] || ""), text: data?.announceText, tone }))
-    setFromDoc(false)
+    setLoaded(null)
     setDocUrl("")
     // 招待リンクは団体ごとに違うので、入れたら次回のために保存しておく
     if (invite.trim() && invite.trim() !== savedInvite && !inviteTakenBy) {
@@ -83,25 +91,46 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
     }
   }
 
-  /** 確認文書（先方の修正を入れたもの）の文章を読み取って、下の欄に出す */
+  const showDoc = (blocks: DocBlock[]) => {
+    const shown = sectionsFromDoc(blocks, String(p.progress["note記事"] || ""))
+    setLoaded({ raw: blocks, shown })
+    setSections(shown)
+  }
+
+  /** 確認文書の文章を読み込んで、下の欄に出す */
+  const confirmImport = () => {
+    if (loaded ? changes.length > 0 && !confirm("まだドキュメントに保存していない変更があります。読み込み直すと消えます。よろしいですか？") : sections && !confirm("いまの下書きを、ドキュメントの文章に置き換えますか？")) return
+    void importDoc()
+  }
   const importDoc = async () => {
-    if (sections && !confirm("いま下に出ている文章を、ドキュメントの文章に置き換えますか？")) return
     setImporting(true)
     try {
       const { blocks } = await fetchConfirmDoc(p.name, ANNOUNCE_HEADINGS)
       if (!blocks.length) throw new Error("文章が見つかりません")
-      setSections(sectionsFromDoc(blocks, String(p.progress["note記事"] || "")))
-      setFromDoc(true)
+      showDoc(blocks)
     } catch (e) {
-      setNotice({ kind: "error", text: `ドキュメントを取り込めませんでした：${e instanceof Error ? e.message : String(e)}` })
+      setNotice({ kind: "error", text: `ドキュメントを読み込めませんでした：${e instanceof Error ? e.message : String(e)}` })
     } finally {
       setImporting(false)
     }
   }
-  const missingHeadings = fromDoc && sections ? ANNOUNCE_HEADINGS.filter((h) => !sections.some((s) => s.heading.replace(/\s/g, "") === h.replace(/\s/g, ""))) : []
+
+  /** 画面で直した文章を、同じドキュメントに書き戻す（変えた項目だけ） */
+  const saveDoc = async () => {
+    if (!changes.length) return
+    try {
+      const [res] = (await run({ action: "updateConfirmDoc", name: p.name, headings: ANNOUNCE_HEADINGS, changes })) as { blocks: DocBlock[] }[]
+      showDoc(res.blocks)
+      setNotice({ kind: "ok", text: "ドキュメントに保存しました" })
+    } catch {
+      // 通知に出る（直した文章は画面に残す）
+    }
+  }
+  const missingHeadings = loaded ? ANNOUNCE_HEADINGS.filter((h) => !loaded.raw.some((s) => s.heading.replace(/\s/g, "") === h.replace(/\s/g, ""))) : []
 
   const createDoc = async () => {
     if (!sections) return
+    if (hasDoc && !confirm("この団体のドキュメントはすでにあります。新しく作ると、これからは新しい方を使います（前のドキュメントは団体フォルダに残ります）。\n新しく作りますか？")) return
     try {
       const [res] = (await run({
         action: "createConfirmDoc",
@@ -109,60 +138,21 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
         title: `【${application?.name || p.name}】パートナー締結の各種投稿の確認`,
         blocks: sections.map((s) => ({ heading: s.heading, text: s.text })),
       })) as { url?: string }[]
-      if (res?.url) setDocUrl(res.url)
+      if (res?.url) {
+        setDocUrl(res.url)
+        // このあとはドキュメントの文章を直すので、読み込んだ状態にする
+        setSections(null)
+        await importDoc()
+      }
     } catch {
       // 通知に出る
     }
   }
 
-  return (
-    <Panel
-      title={<><FileText className="w-4 h-4 text-primary" /> 締結の確認・投稿文</>}
-      aside={
-        (docUrl || savedDoc) && (
-          <a href={docUrl || savedDoc} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline inline-flex items-center gap-1">
-            作成したドキュメント <ExternalLink className="w-3 h-3" />
-          </a>
-        )
-      }
-    >
-      <p className="text-sm text-muted-foreground mb-4">
-        パートナー申請の回答から、締結日・公表日の連絡と各アカウントの投稿文の下書きを作ります。決まった文に差し込むだけなので、言い換えや要約は下で直してください。
-      </p>
-
-      <div className="flex flex-wrap items-center gap-2 mb-4 pb-4 border-b border-border/60">
-        {folderUrl ? (
-          <Button asChild variant="outline" size="sm">
-            <a href={folderUrl} target="_blank" rel="noopener noreferrer">
-              <FolderOpen className="w-4 h-4" /> 団体フォルダを開く
-            </a>
-          </Button>
-        ) : (
-          <Button variant="outline" size="sm" disabled={saving} onClick={() => act("folder")}>
-            {busy === "folder" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderOpen className="w-4 h-4" />}
-            団体フォルダを用意
-          </Button>
-        )}
-        {images.map((img) => (
-          <span key={img.label} className="inline-flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled={saving || logoUrls.length === 0} onClick={() => act(img.label)}>
-              {busy === img.label ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
-              {img.url ? `締結画像${img.label}を作り直す` : `締結画像${img.label}を作る`}
-            </Button>
-            {img.url && (
-              <a href={img.url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline inline-flex items-center gap-1">
-                締結画像{img.label} <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
-          </span>
-        ))}
-        <span className="text-xs text-muted-foreground w-full">
-          {logoUrls.length === 0
-            ? "申請にロゴ画像URLが無いため、締結画像は作れません。"
-            : `${folderUrl ? "" : "「団体フォルダを用意」で、フォルダを作り（すでにあればそれを使い）、申請のロゴをダウンロードして保存します。"}締結画像は、雛形のスライドに申請のロゴを差し込み、①（X・HP・note 用）と②（Instagram 用）を団体フォルダに PNG で保存します（スライドも残るので手直しできます）。`}
-        </span>
-      </div>
-
+  const url = docUrl || savedDoc
+  const pdfUrl = pdfUrlOf(url)
+  const draftForm = (
+    <>
       <div className="flex flex-wrap items-end gap-3">
         {applications.length > 1 && (
           <label className="text-sm space-y-1">
@@ -208,71 +198,176 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
           {inviteTakenBy && <span className="block text-xs text-destructive">「{inviteTakenBy}」と同じリンクです。団体ごとに別のリンクを作ってください。</span>}
         </label>
         <Button onClick={build}>
-          {sections ? <RotateCcw className="w-4 h-4" /> : <Wand2 className="w-4 h-4" />}
-          {sections ? "作り直す" : "下書きを作る"}
+          {sections && !loaded ? <RotateCcw className="w-4 h-4" /> : <Wand2 className="w-4 h-4" />}
+          {sections && !loaded ? "作り直す" : "下書きを作る"}
         </Button>
-        {(docUrl || savedDoc) && (
-          <Button variant="outline" onClick={importDoc} disabled={importing || saving}>
-            {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-            ドキュメントから取り込む
-          </Button>
-        )}
       </div>
-      {(docUrl || savedDoc) && (
-        <p className="text-xs text-muted-foreground mt-2">
-          先方の修正はドキュメントに入れ、「ドキュメントから取り込む」で投稿文をコピーしてください（ドキュメントの見出しは消さずに残してください）。
-        </p>
-      )}
       {!application && (
         <p className="text-xs text-cream mt-2">この団体のパートナー申請の回答が見つからないため、団体名以外は空欄で作ります。</p>
       )}
       {application && (
         <p className="text-xs text-muted-foreground mt-2">申請（{formatShort(application.timestamp)}）の回答を使います。</p>
       )}
+    </>
+  )
 
-      {sections && (
-        <div className="mt-5 space-y-4">
-          {fromDoc && (
-            <div className="text-xs space-y-1">
-              <p className="text-primary">ドキュメントから取り込んだ文章です。ここで直してもドキュメントは変わりません。</p>
-              {missingHeadings.length > 0 && <p className="text-cream">ドキュメントに次の見出しがありません（前の項目に混ざっていないか確かめてください）：{missingHeadings.join("、")}</p>}
-              {sections.some((s) => s.text.includes(NOTE_PLACEHOLDER)) && <p className="text-cream">「{NOTE_PLACEHOLDER}」が残っています。下の「公表の作業」で note の URL を記録してから取り込み直すと、URL が入ります。</p>}
-            </div>
-          )}
-          {sections.map((s, i) => (
-            <SectionEditor
-              key={s.id}
-              section={s}
-              onChange={(text) => setSections((list) => list && list.map((x, j) => (j === i ? { ...x, text } : x)))}
-            />
-          ))}
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            {!fromDoc && (
-              <Button onClick={createDoc} disabled={saving}>
-                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-                Google ドキュメントを作成
+  return (
+    <Panel
+      section="announce"
+      title={<><FileText className="w-4 h-4 text-primary" /> 締結の確認・投稿文</>}
+      aside={changes.length > 0 ? <Tag tone="cream">未保存</Tag> : hasDoc && <Tag tone="sky">ドキュメントあり</Tag>}
+    >
+      <div className="space-y-4">
+        <StepBox n={1} title="フォルダと画像を用意する" done={!!folderUrl && images.every((i) => i.url)}>
+          <div className="flex flex-wrap items-center gap-2">
+            {folderUrl ? (
+              <Button asChild variant="outline" size="sm">
+                <a href={folderUrl} target="_blank" rel="noopener noreferrer">
+                  <FolderOpen className="w-4 h-4" /> 団体フォルダを開く
+                </a>
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" disabled={saving} onClick={() => act("folder")}>
+                {busy === "folder" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderOpen className="w-4 h-4" />}
+                団体フォルダを用意
               </Button>
             )}
-            <CopyButton text={sections.map((s) => `${s.heading}\n${s.text}`).join("\n\n\n")} label="すべてコピー" />
-            {docUrl && (
-              <a href={docUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline inline-flex items-center gap-1">
-                ドキュメントを開く <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
+            {images.map((img) => (
+              <span key={img.label} className="inline-flex items-center gap-2">
+                <Button variant="outline" size="sm" disabled={saving || logoUrls.length === 0} onClick={() => act(img.label)}>
+                  {busy === img.label ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
+                  {img.url ? `締結画像${img.label}を作り直す` : `締結画像${img.label}を作る`}
+                </Button>
+                {img.url && (
+                  <a href={img.url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline inline-flex items-center gap-1">
+                    締結画像{img.label} <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </span>
+            ))}
           </div>
-          {!fromDoc && (
-            <p className="text-xs text-muted-foreground">
-              ドキュメントは団体フォルダに作ります。締結画像を先に作っておくと、ドキュメントの最後に画像①②が入ります。
-            </p>
+          <p className="text-xs text-muted-foreground mt-2">
+            {logoUrls.length === 0
+              ? "申請にロゴ画像URLが無いため、締結画像は作れません。"
+              : `${folderUrl ? "" : "「団体フォルダを用意」を押すと、フォルダを作り、申請のロゴを保存します。"}締結画像は申請のロゴを使って作ります。①は X・HP・note 用、②は Instagram 用です。`}
+          </p>
+        </StepBox>
+
+        <StepBox n={2} title="下書きを作る" done={hasDoc}>
+          {hasDoc ? (
+            <details>
+              <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">作成済みです。申請の回答から最初から作り直すときだけ開く</summary>
+              <div className="mt-3">{draftForm}</div>
+            </details>
+          ) : (
+            draftForm
           )}
-        </div>
-      )}
+        </StepBox>
+
+        <StepBox n={3} title="文章を確認して直す">
+          {hasDoc && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant={loaded ? "outline" : "default"} size="sm" onClick={confirmImport} disabled={importing || saving}>
+                {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                {loaded ? "ドキュメントを読み込み直す" : "ドキュメントを読み込む"}
+              </Button>
+              <a href={url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline inline-flex items-center gap-1">
+                作成したドキュメント <ExternalLink className="w-3 h-3" />
+              </a>
+              {!loaded && <p className="text-xs text-muted-foreground w-full">先方から修正依頼が来たときや、投稿文をコピーしたいときは、ここから読み込みます。</p>}
+            </div>
+          )}
+          {!hasDoc && !sections && <p className="text-sm text-muted-foreground">下書きを作ると、ここに文章が出ます。</p>}
+
+          {sections && (
+            <div className={cn("space-y-4", hasDoc && "mt-4")}>
+              {loaded ? (
+                <div className="text-xs space-y-1">
+                  <p className="text-primary">直したら「ドキュメントに保存」を押してください。変えたところだけ、同じドキュメントに書き込みます。</p>
+                  {missingHeadings.length > 0 && <p className="text-cream">ドキュメントに次の見出しがありません（前の項目に混ざっていないか確かめてください）：{missingHeadings.join("、")}</p>}
+                  {sections.some((s) => s.text.includes(NOTE_PLACEHOLDER)) && <p className="text-cream">「{NOTE_PLACEHOLDER}」が残っています。note の記事を公開したら「公表の作業」で URL を記録し、読み込み直すと URL が入ります。</p>}
+                </div>
+              ) : (
+                <p className="text-xs text-cream">この下書きはまだ保存していません。直し終わったら、下の「Google ドキュメントを作成」を押してください。</p>
+              )}
+              {sections.map((s, i) => (
+                <SectionEditor
+                  key={s.id}
+                  section={s}
+                  changed={changes.some((c) => c.index === i)}
+                  onChange={(text) => setSections((list) => list && list.map((x, j) => (j === i ? { ...x, text } : x)))}
+                />
+              ))}
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                {loaded ? (
+                  <Button onClick={saveDoc} disabled={saving || importing || !changes.length}>
+                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                    {changes.length ? `ドキュメントに保存（${changes.length}項目）` : "ドキュメントに保存"}
+                  </Button>
+                ) : (
+                  <Button onClick={createDoc} disabled={saving}>
+                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                    Google ドキュメントを作成
+                  </Button>
+                )}
+                <CopyButton text={sections.map((s) => `${s.heading}\n${s.text}`).join("\n\n\n")} label="すべてコピー" />
+              </div>
+              {!loaded && images.some((i) => !i.url) && <p className="text-xs text-muted-foreground">先に締結画像を作っておくと、ドキュメントの最後に画像①②が入ります。</p>}
+            </div>
+          )}
+        </StepBox>
+
+        <StepBox n={4} title="PDF にして先方に送る" done={!!p.progress.原稿送付日}>
+          {hasDoc ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {pdfUrl && changes.length === 0 && (
+                <Button asChild variant="outline" size="sm">
+                  <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
+                    <FileDown className="w-4 h-4" /> PDF をダウンロード
+                  </a>
+                </Button>
+              )}
+              {changes.length > 0 && <p className="text-xs text-cream">先に「ドキュメントに保存」を押してください（保存していない変更は PDF に入りません）。</p>}
+              <JumpTo to="mails">メールの文面を開く</JumpTo>
+              <p className="text-xs text-muted-foreground w-full">PDF をメールに添付して送ります。</p>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Google ドキュメントを作ると、ここから PDF を出せます。</p>
+          )}
+        </StepBox>
+      </div>
     </Panel>
   )
 }
 
+type DocBlock = { heading: string; text: string }
+
+/** 前後の空行・行末の改行の違いは、変更とみなさない */
+const tidyText = (t: string) => t.replace(/\r\n?/g, "\n").replace(/^(?:[^\S\n]*\n)+/, "").replace(/\s+$/, "")
+
+/** ドキュメントの URL（/d/ID・?id=ID）→ PDF で書き出す URL */
+function pdfUrlOf(url: string) {
+  const id = url.match(/\/d\/([\w-]+)/)?.[1] ?? url.match(/[?&]id=([\w-]+)/)?.[1]
+  return id ? `https://docs.google.com/document/d/${id}/export?format=pdf` : ""
+}
+
+function StepBox({ n, title, done, children }: { n: number; title: string; done?: boolean; children: ReactNode }) {
+  return (
+    <section className="rounded-lg bg-secondary/30 px-4 py-3">
+      <h3 className="text-sm font-bold flex items-center gap-2 mb-3">
+        <span className={cn("w-5 h-5 rounded-full text-xs flex items-center justify-center shrink-0", done ? "bg-primary text-navy" : "bg-primary/15 text-primary")}>
+          {done ? <Check className="w-3.5 h-3.5" /> : n}
+        </span>
+        {title}
+        {done && <span className="text-xs font-normal text-muted-foreground">済み</span>}
+      </h3>
+      {children}
+    </section>
+  )
+}
+
 /** 下書きの1項目。見出しを押すと折りたためる */
-function SectionEditor({ section, onChange }: { section: AnnounceSection; onChange: (text: string) => void }) {
+function SectionEditor({ section, changed, onChange }: { section: AnnounceSection; changed: boolean; onChange: (text: string) => void }) {
   const [open, setOpen] = useState(true)
   const length = section.limit ? xLength(section.text) : section.text.length
   const over = section.limit && length > section.limit
@@ -287,6 +382,7 @@ function SectionEditor({ section, onChange }: { section: AnnounceSection; onChan
           {length}
           {section.limit ? ` / ${section.limit}字` : "字"}
         </span>
+        {changed && <Tag tone="cream">未保存</Tag>}
         <span className="ml-auto">
           <CopyButton text={section.text} />
         </span>

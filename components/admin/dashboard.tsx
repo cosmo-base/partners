@@ -2,12 +2,13 @@
 
 import Link from "next/link"
 import { useMemo, useState } from "react"
-import { AlertTriangle, ChevronRight, Clock, Plus, Search, ShieldCheck, X } from "lucide-react"
+import { AlertTriangle, ChevronRight, Clock, ListTodo, Plus, Search, ShieldCheck, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ACTIVE_STAGES, STAGES, aliasesOf, formatShort, isOn, todayISO, type Partner, type StageKey } from "@/lib/admin/model"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
 import { FormsOverview } from "./form-responses"
+import { NEXT_TASK } from "./sections"
 import { Panel, StageBadge, StatusSelect, Tag, inputClass } from "./ui"
 
 type Filter = "active" | "sales" | "closed" | "all" | StageKey
@@ -33,11 +34,11 @@ export function Dashboard() {
   const owners = useMemo(() => [...new Set(partners.map((p) => p.owner).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ja")), [partners])
 
   const active = partners.filter((p) => ACTIVE_STAGES.includes(p.stage))
-  const overdue = active.filter((p) => p.overdue).sort((a, b) => a.overdue!.due.getTime() - b.overdue!.due.getTime())
-  const soon = active
-    .filter((p) => !p.overdue && p.nextDeadline && p.nextDeadline.daysLeft <= 3)
-    .sort((a, b) => a.nextDeadline!.due.getTime() - b.nextDeadline!.due.getTime())
-  const supervisor = active.filter((p) => p.needsSupervisor && needsSupervisorNow(p))
+  // 期限超過・3日以内の期限・上長確認待ちを、団体ごとに1行にまとめる（期限の早い順）
+  const today = active
+    .map((p) => ({ p, deadline: p.overdue ?? (p.nextDeadline && p.nextDeadline.daysLeft <= 3 ? p.nextDeadline : null), supervisor: p.needsSupervisor && needsSupervisorNow(p) }))
+    .filter((x) => x.deadline || x.supervisor)
+    .sort((a, b) => (a.deadline?.due.getTime() ?? Infinity) - (b.deadline?.due.getTime() ?? Infinity) || a.p.name.localeCompare(b.p.name, "ja"))
 
   const rows = partners
     .filter((p) => {
@@ -66,17 +67,18 @@ export function Dashboard() {
       </div>
 
       {data && data.warnings.length > 0 && (
-        <div className="rounded-xl border border-cream/40 bg-cream/5 p-4 text-sm">
-          <p className="font-bold text-cream flex items-center gap-2 mb-2">
-            <AlertTriangle className="w-4 h-4" /> シート診断
-          </p>
-          <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
+        <details className="rounded-xl border border-cream/40 bg-cream/5 px-4 py-3 text-sm">
+          <summary className="cursor-pointer text-cream">
+            <span className="font-bold">管理シートに確認が必要なところが{data.warnings.length}件あります</span>
+            <span className="text-xs ml-2">押すと内容が出ます</span>
+          </summary>
+          <ul className="mt-3 list-disc pl-5 space-y-1 text-muted-foreground">
             {data.warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}
           </ul>
           <p className="text-xs text-muted-foreground mt-2">見出しの名前が違う場合は、シートの見出しか GAS（Code.gs）の候補を合わせてください。</p>
-        </div>
+        </details>
       )}
 
       {adding && (
@@ -92,7 +94,9 @@ export function Dashboard() {
         />
       )}
 
-      {/* 工程ごとの件数 */}
+      <TodayList items={today} />
+
+      {/* 工程ごとの件数。押すと下の一覧がその工程だけになる */}
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
         {ACTIVE_STAGES.map((s) => {
           const list = active.filter((p) => p.stage === s)
@@ -113,24 +117,6 @@ export function Dashboard() {
             </button>
           )
         })}
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <AlertList
-          title={<><AlertTriangle className="w-4 h-4 text-destructive" /> 期限超過</>}
-          empty="期限を過ぎている団体はありません"
-          items={overdue.map((p) => ({ p, text: `${p.overdue!.label}｜${p.overdue!.dueText}`, tone: "danger" as const }))}
-        />
-        <AlertList
-          title={<><Clock className="w-4 h-4 text-cream" /> 3日以内の期限</>}
-          empty="直近の期限はありません"
-          items={soon.map((p) => ({ p, text: `${p.nextDeadline!.label}｜${p.nextDeadline!.dueText}`, tone: "cream" as const }))}
-        />
-        <AlertList
-          title={<><ShieldCheck className="w-4 h-4 text-primary" /> 上長確認が必要</>}
-          empty="上長確認待ちの団体はありません"
-          items={supervisor.map((p) => ({ p, text: `${p.owner}さんの${p.ownerIndex}団体目｜${STAGES[p.stage].label}`, tone: "sky" as const }))}
-        />
       </div>
 
       <FormsOverview />
@@ -239,19 +225,30 @@ function needsSupervisorNow(p: Partner) {
   return false
 }
 
-function AlertList({ title, items, empty }: { title: React.ReactNode; empty: string; items: { p: Partner; text: string; tone: "danger" | "cream" | "sky" }[] }) {
+type TodayItem = { p: Partner; deadline: Partner["nextDeadline"] | null; supervisor: boolean }
+
+function TodayList({ items }: { items: TodayItem[] }) {
   return (
-    <Panel title={title} aside={<span className="text-xs text-muted-foreground">{items.length}件</span>}>
+    <Panel title={<><ListTodo className="w-4 h-4 text-primary" /> 今日やること</>} aside={<span className="text-xs text-muted-foreground">{items.length}件</span>}>
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{empty}</p>
+        <p className="text-sm text-muted-foreground">急ぎの作業はありません。</p>
       ) : (
-        <ul className="space-y-1 max-h-60 overflow-y-auto -mx-2">
-          {items.map(({ p, text, tone }) => (
+        <ul className="divide-y divide-border/50 -mx-2">
+          {items.map(({ p, deadline, supervisor }) => (
             <li key={p.name}>
-              <Link href={partnerHref(p.name)} className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-secondary/50 group">
-                <span className="flex-1 min-w-0">
-                  <span className="block font-bold text-sm truncate group-hover:text-primary">{p.name}</span>
-                  <span className={cn("block text-xs truncate", tone === "danger" ? "text-destructive" : tone === "cream" ? "text-cream" : "text-muted-foreground")}>{text}</span>
+              <Link href={partnerHref(p.name)} className="flex items-center gap-3 rounded-md px-2 py-3 hover:bg-secondary/50 group">
+                <span className="flex-1 min-w-0 space-y-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold group-hover:text-primary">{p.name}</span>
+                    <StageBadge stage={p.stage} />
+                    {p.overdue ? <Tag tone="danger"><AlertTriangle className="w-3 h-3" /> 期限超過</Tag> : deadline && <Tag tone="cream"><Clock className="w-3 h-3" /> {deadline.daysLeft <= 0 ? "今日が期限" : `あと${deadline.daysLeft}日`}</Tag>}
+                    {supervisor && <Tag tone="sky"><ShieldCheck className="w-3 h-3" /> 上長確認が必要</Tag>}
+                  </span>
+                  <span className="block text-sm">{NEXT_TASK[p.stage]}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {deadline && `${deadline.label}：${deadline.dueText}`}
+                    {deadline && " ／ "}担当：{p.owner || "未設定"}
+                  </span>
                 </span>
                 <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
               </Link>

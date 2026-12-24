@@ -7,13 +7,14 @@ import { AlertTriangle, ArrowLeft, CalendarPlus, CheckCircle2, Circle, Clock, Lo
 import { Button } from "@/components/ui/button"
 import { fetchPartnerLogs, postAction, type AdminAction } from "@/lib/admin/api"
 import {
-  ACTIVE_STAGES, CHECKLISTS, INTERNAL_CHECKS, POSTPONE_ALERT, PUBLISH_STEPS, REVIEW_RESULTS, STAGES, SUPERVISOR_LIMIT,
+  ACTIVE_STAGES, CHECKLISTS, CHECK_LABELS, INTERNAL_CHECKS, POSTPONE_ALERT, PUBLISH_STEPS, REVIEW_RESULTS, STAGES, SUPERVISOR_LIMIT,
   addDays, addMonths, formatJa, isOn, parseDate, toISODate, todayISO, type LogEntry, type Partner,
 } from "@/lib/admin/model"
 import { additionalInfoMail, approvalMail, rejectionMail, reminderMail, type MailTemplate } from "@/lib/admin/templates"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
 import { PublishTools } from "./publish-panel"
+import { JumpTo, OpenAllButton, SectionsProvider, type SectionId } from "./sections"
 import { useEdits } from "./use-edits"
 import { AnnouncementPanel } from "./announcement-panel"
 import { PartnerForms, useFormResponses } from "./form-responses"
@@ -39,10 +40,14 @@ export function PartnerDetail() {
 
 function Detail({ p }: { p: Partner }) {
   return (
+    <SectionsProvider stage={p.stage}>
     <div className="space-y-5">
-      <Link href="/admin/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="w-4 h-4" /> ダッシュボード
-      </Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/admin/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="w-4 h-4" /> ダッシュボード
+        </Link>
+        <OpenAllButton />
+      </div>
 
       <HeaderPanel p={p} />
       <Stepper p={p} />
@@ -65,6 +70,7 @@ function Detail({ p }: { p: Partner }) {
         </div>
       </div>
     </div>
+    </SectionsProvider>
   )
 }
 
@@ -197,9 +203,9 @@ function NextAction({ p }: { p: Partner }) {
         <>
           <Steps
             items={[
-              "基本情報（団体名・連絡先・紹介文・URL・ロゴ）を確認する",
+              { text: "基本情報（団体名・連絡先・紹介文・URL・ロゴ）を確認する", to: "forms", open: "申請の回答を見る" },
               "過去1年以内に活動しているかを確認する",
-              "不足情報があれば連絡し、再度申請してもらう（下の「追加情報の確認」メール）",
+              { text: "不足があれば「追加情報の確認」メールで連絡し、もう一度申請してもらう", to: "mails", open: "メールの文面を開く" },
               "管理シートに登録する",
             ]}
           />
@@ -220,6 +226,7 @@ function NextAction({ p }: { p: Partner }) {
             <p>・個別事情（新設団体・活動休止中など）は上長に相談</p>
             <p>・長引くときは途中経過を相手に連絡する</p>
           </div>
+          <JumpTo to="forms">申請の回答を見る</JumpTo>
           {p.reviewResult === "情報不足" && (
             <p className="text-sm text-cream">情報不足で再申請待ちです。再申請を受けたら、もう一度判断してください。</p>
           )}
@@ -246,7 +253,7 @@ function NextAction({ p }: { p: Partner }) {
             </Button>
           </div>
           {!supervisorOk("審査_上長確認") && <p className="text-xs text-cream">承認・不承認の前に上長確認が必要です。</p>}
-          <p className="text-xs text-muted-foreground">承認すると、連絡状況が「締結」になり、締結日（＝申請日）を記録して情報公開タブに団体を追加します。</p>
+          <p className="text-xs text-muted-foreground">承認すると、連絡状況が「締結」になり、締結日に申請日が入ります（あとから「日付・進捗の記録」で直せます）。情報公開タブにも団体を追加します。</p>
         </>
       )
       break
@@ -260,11 +267,11 @@ function NextAction({ p }: { p: Partner }) {
         <>
           <Steps
             items={[
-              "下の「締結の確認・投稿文」で、団体フォルダを用意し、締結画像①②（横長・縦長）を作る",
-              "締結日・公表日・Discord 招待リンクを入れて下書きを作り、各媒体の原稿を直す",
+              { text: "団体フォルダと締結画像①②（横長・縦長）を作る", to: "announce", open: "「締結の確認・投稿文」を開く" },
+              "同じ欄で、締結日・公表日・Discord 招待リンクを入れて下書きを作り、文章を直す",
               "Google ドキュメントにして、誤字・リンク・日付・画像を確認する",
               "上長に確認してもらう（担当5団体目まで）",
-              "ドキュメントを PDF にして、「承認通知・原稿確認依頼」メール（下の「メール文面」）で先方に送る",
+              { text: "ドキュメントを PDF にして、「承認通知・原稿確認依頼」メールで先方に送る", to: "mails", open: "メールの文面を開く" },
             ]}
           />
           <InternalChecks p={p} columns={["画像作成", "投稿文作成&送付"]} />
@@ -294,7 +301,15 @@ function NextAction({ p }: { p: Partner }) {
           <p className="text-sm text-muted-foreground">
             公表予定日：<span className="text-foreground font-bold">{formatJa(p.plannedPublish)}</span>。HP・noteを先に公開し、SNSに記事URLを載せます。すべて同じ日に公表します。
           </p>
-          <p className="text-xs text-muted-foreground">下の「公表の作業」「情報公開タブ」と、担当者用チェックリストの「公表前の最終チェック」を進めてください。</p>
+          <Steps
+            items={[
+              { text: "公表の前に、内容の最終チェックをする", to: "checklist", open: "チェックリストを開く" },
+              { text: "note → パートナー一覧 → 画像 → SNS の順に公開する", to: "publish", open: "「公表の作業」を開く" },
+              { text: "SNS に載せる文章をコピーする", to: "announce", open: "投稿文を開く" },
+              { text: "公開したものにチェックを入れる", to: "checks", open: "「公開のチェック」を開く" },
+              "表示とリンクを確認して、下のボタンを押す",
+            ]}
+          />
           <Button
             disabled={saving}
             onClick={() => {
@@ -311,7 +326,7 @@ function NextAction({ p }: { p: Partner }) {
       body = <p className="text-sm text-muted-foreground">公開済みです。公開後に誤表記を見つけたら、速やかに訂正し相手に連絡してください。</p>
       break
     case "rejected":
-      body = <p className="text-sm text-muted-foreground">不承認として記録しています。不承認メール（下）を送ったら、対応履歴に残してください。</p>
+      body = <p className="text-sm text-muted-foreground">不承認として記録しています。不承認メールを送ったら、対応履歴に残してください。 <JumpTo to="mails">メールの文面を開く</JumpTo></p>
       break
     case "declined":
       body = <p className="text-sm text-muted-foreground">締結見送りです。再度やり取りが始まったら連絡状況を変更してください。</p>
@@ -325,13 +340,16 @@ function NextAction({ p }: { p: Partner }) {
   )
 }
 
-function Steps({ items }: { items: string[] }) {
+/** 手順。使う欄があるものは、そこを開くボタンを付ける */
+function Steps({ items }: { items: (string | { text: string; to: SectionId; open: string })[] }) {
   return (
     <ol className="space-y-1.5 text-sm">
       {items.map((t, i) => (
-        <li key={t} className="flex gap-2">
+        <li key={typeof t === "string" ? t : t.text} className="flex gap-2">
           <span className="shrink-0 w-5 h-5 rounded-full bg-primary/15 text-primary text-xs font-bold flex items-center justify-center">{i + 1}</span>
-          <span className="leading-relaxed">{t}</span>
+          <span className="leading-relaxed">
+            {typeof t === "string" ? t : <>{t.text} <JumpTo to={t.to}>{t.open}</JumpTo></>}
+          </span>
         </li>
       ))}
     </ol>
@@ -376,14 +394,19 @@ function ContractStep({ p }: { p: Partner }) {
   return (
     <>
       <p className="text-sm">
-        締結を連絡し、公表日を提案します。原稿ができていれば「承認通知・原稿確認依頼」メール（下の「メール文面」・PDF 添付）でまとめて連絡できます。送る前に次の内容が入っているか確認してください。
+        締結を連絡し、公表日を提案します。先に原稿と画像を作っておくと、「承認通知・原稿確認依頼」メール（PDF 添付）1通でまとめて連絡できます。
       </p>
+      <div className="flex flex-wrap gap-2">
+        <JumpTo to="announce">原稿と画像を作る</JumpTo>
+        <JumpTo to="mails">メールの文面を開く</JumpTo>
+      </div>
+      <p className="text-xs text-muted-foreground">送る前に、次の内容が入っているか確認してください。</p>
       <ul className="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <li>・締結日（＝申請日 {formatJa(p.appliedAt, false)}）</li>
+        <li>・締結日（{formatJa(p.signDate || p.appliedAt, false)}）</li>
         <li>・Discord：団体ごとの個別招待URL</li>
         <li>・Ohsumi：概要と案内URL（利用希望はOhsumi担当へ）</li>
         <li>・公表日の提案（申請から1カ月以内）</li>
-        <li>・原稿確認：HP・noteは確認用PDFで別途依頼</li>
+        <li>・原稿確認：HP・noteの原稿とSNSの文章・画像を、添付のPDFで依頼</li>
         <li>・特典：宣伝権・CBLへの格納・Ohsumi利用権</li>
         <li>・相互の取り決め：新コンテンツ告知への協力</li>
         <li>・契約書は取り交わさない</li>
@@ -414,7 +437,7 @@ function ProofStep({ p, supervisor }: { p: Partner; supervisor: ReactNode }) {
   return (
     <>
       <p className="text-sm">
-        HP・note原稿の承認待ちです。確認期限は <span className="font-bold text-cream">{cutoff}</span>（公表予定日の前日18:00）。
+        原稿（HP・note）とSNSの投稿文・画像の承認待ちです。確認期限は <span className="font-bold text-cream">{cutoff}</span>（公表予定日の前日18:00）。
       </p>
       <details className="rounded-lg bg-secondary/40 p-3 text-sm">
         <summary className="cursor-pointer font-medium">修正依頼が届いたとき</summary>
@@ -422,9 +445,9 @@ function ProofStep({ p, supervisor }: { p: Partner; supervisor: ReactNode }) {
           <Steps
             items={[
               "修正内容と該当箇所を確認する",
-              "「締結の確認・投稿文」で原稿を直してドキュメントを作り直し、SNS文面・画像にも同じ誤りがないか確認する",
+              { text: "ドキュメントを読み込んで画面で直し、「ドキュメントに保存」を押す。ほかの投稿文・画像にも同じ誤りがないか確認する", to: "announce", open: "「締結の確認・投稿文」を開く" },
               "上長に確認してもらう（担当5団体目まで）",
-              "確認後、修正版を先方に送る",
+              "PDF を出し直して、修正版を先方に送る",
             ]}
           />
           {supervisor}
@@ -545,7 +568,7 @@ function InternalChecks({ p, columns }: { p: Partner; columns: readonly string[]
         .filter((c) => available.includes(c))
         .map((c) => (
           <CheckRow key={c} checked={!!checks[c]} onChange={(v) => toggle(c, v)}>
-            {c}
+            {CHECK_LABELS[c] ?? c}
           </CheckRow>
         ))}
     </div>
@@ -562,7 +585,8 @@ function PublishChecks({ p }: { p: Partner }) {
 
   return (
     <Panel
-      title="情報公開タブ"
+      section="checks"
+      title="公開のチェック（情報公開タブ）"
       aside={<span className="text-xs text-muted-foreground">外部公開 {doneCount}/{externalDone.length}</span>}
     >
       {!p.raw.publish && !pending && <p className="text-xs text-cream mb-3">情報公開タブにまだ行がありません。チェックを入れると行を追加します。</p>}
@@ -570,7 +594,7 @@ function PublishChecks({ p }: { p: Partner }) {
       <div className="grid sm:grid-cols-3 -mx-1 mb-4">
         {INTERNAL_CHECKS.filter((c) => available.includes(c)).map((c) => (
           <CheckRow key={c} checked={!!checks[c]} onChange={(v) => toggle(c, v)}>
-            {c}
+            {CHECK_LABELS[c] ?? c}
           </CheckRow>
         ))}
       </div>
@@ -588,7 +612,7 @@ function PublishChecks({ p }: { p: Partner }) {
                 .filter((c) => available.includes(c))
                 .map((c) => (
                   <CheckRow key={c} checked={!!checks[c]} onChange={(v) => toggle(c, v)}>
-                    {c}
+                    {CHECK_LABELS[c] ?? c}
                   </CheckRow>
                 ))}
             </div>
@@ -648,7 +672,7 @@ function Checklists({ p }: { p: Partner }) {
     else send(next)
   }
   return (
-    <Panel title="担当者用チェックリスト">
+    <Panel section="checklist" title="担当者用チェックリスト" aside={<ChecklistCount p={p} checklist={checklist} />}>
       <div className="grid gap-5 md:grid-cols-2">
         {CHECKLISTS.map((list) => {
           const items = list.items.filter((i) => !i.supervisor || p.needsSupervisor)
@@ -676,6 +700,11 @@ function Checklists({ p }: { p: Partner }) {
   )
 }
 
+function ChecklistCount({ p, checklist }: { p: Partner; checklist: Record<string, boolean> }) {
+  const items = CHECKLISTS.flatMap((l) => l.items).filter((i) => !i.supervisor || p.needsSupervisor)
+  return <span className="text-xs text-muted-foreground">{items.filter((i) => checklist[i.key]).length}/{items.length}</span>
+}
+
 /* ─────────── メール文面 ─────────── */
 
 function Mails({ p }: { p: Partner }) {
@@ -691,11 +720,13 @@ function Mails({ p }: { p: Partner }) {
     reminderMail(official, String(p.progress.原稿送付日 || ""), before, p.plannedPublish),
   ]
   const suggested = p.reviewResult === "情報不足" || p.stage === "intake" ? "additional" : p.stage === "rejected" ? "rejection" : p.postponeCount > 0 ? "reminder" : ["contract", "production", "proof"].includes(p.stage) ? "approval" : "additional"
-  const [open, setOpen] = useState(suggested)
+  // 選ぶまでは、いまの工程で送るメールを出す（工程が進んだら切り替わる）
+  const [picked, setOpen] = useState<string | null>(null)
+  const open = picked ?? suggested
   const mail = mails.find((m) => m.key === open)!
 
   return (
-    <Panel title="メール文面" aside={<span className="text-xs text-muted-foreground">送信はメールソフトから</span>}>
+    <Panel section="mails" title="メール文面" aside={<span className="text-xs text-muted-foreground">送信はメールソフトから</span>}>
       <p className="text-xs text-muted-foreground mb-3">文面は例です。状況に合わせて書き換えてください。承認通知・原稿確認依頼は、確認用PDF（「締結の確認・投稿文」で作ったドキュメントをPDFにしたもの）を添付して送ります。</p>
       <div className="flex flex-wrap gap-1 mb-3">
         {mails.map((m) => (
@@ -791,7 +822,7 @@ function ProgressEditor({ p }: { p: Partner }) {
   })
 
   return (
-    <Panel title="日付・進捗の記録" aside={<span className="text-xs text-muted-foreground">admin_進捗タブ</span>}>
+    <Panel section="progress" title="日付・進捗の記録" aside={dirty && <Tag tone="cream">未保存</Tag>}>
       <form
         className="space-y-2"
         onSubmit={(e) => {
@@ -859,13 +890,13 @@ function SalesFields({ p }: { p: Partner }) {
   if (!columns.length) {
     if (!others.length) return null
     return (
-      <Panel title="営業リストの記録">
+      <Panel section="sales" title="営業リストの記録">
         <ReadOnlyFields fields={others} />
       </Panel>
     )
   }
   return (
-    <Panel title="営業リストの記録">
+    <Panel section="sales" title="営業リストの記録" aside={changed.length > 0 && <Tag tone="cream">未保存</Tag>}>
       <form
         className="space-y-2"
         onSubmit={(e) => {
@@ -964,6 +995,7 @@ function History({ p }: { p: Partner }) {
     .slice(0, PARTNER_LOG_LIMIT)
   return (
     <Panel
+      section="history"
       title="対応履歴"
       aside={
         <span className="text-xs text-muted-foreground inline-flex items-center gap-1">

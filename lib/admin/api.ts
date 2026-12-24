@@ -82,6 +82,8 @@ export type AdminAction =
   | { action: "addNote"; name: string; detail: string; kind?: string }
   /** 「パートナー締結に関する確認」を Google ドキュメントにする（GAS v2.3 以降） → { url } */
   | { action: "createConfirmDoc"; name: string; title: string; blocks: { heading: string; text: string }[] }
+  /** /admin で直した文章を確認文書に書き戻す（GAS v3.8 以降） → readConfirmDoc と同じ形 */
+  | { action: "updateConfirmDoc"; name: string; headings: string[]; changes: { index: number; heading: string; before: string; text: string }[] }
   /** 団体の Drive フォルダを用意し、申請のロゴをダウンロードして保存する → { url, logos, logoErrors } */
   | { action: "ensurePartnerFolder"; name: string; logoUrls?: string[] }
   /** 締結告知画像①②を雛形から作る（GAS v2.4 以降） → { folderUrl, images: [{ label, slidesUrl, imageUrl }] } */

@@ -7,12 +7,13 @@ import { LINKS } from "@/lib/config"
 import { fetchPartnerListRow } from "@/lib/admin/api"
 import type { Partner } from "@/lib/admin/model"
 import {
-  ID_PATTERN, LONG_COLUMNS, PARTNER_LIST_COLUMNS, PARTNER_TYPES,
+  ID_PATTERN, LONG_COLUMNS, COLUMN_LABELS, PARTNER_LIST_COLUMNS, PARTNER_TYPE_LABELS, PARTNER_TYPES,
   buildPartnerListRow, defaultId, defaultType, parseGitHubDone, type PartnerListColumn,
 } from "@/lib/admin/publish"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
 import { useFormResponses } from "./form-responses"
+import { JumpTo } from "./sections"
 import { Panel, Tag, inputClass } from "./ui"
 
 /** 団体の詳細：公表日の作業（note・パートナー一覧・GitHub の画像・広報ツール） */
@@ -28,14 +29,14 @@ export function PublishTools({ p }: { p: Partner }) {
   const initialId = listed?.id || defaultId(p.name)
 
   return (
-    <Panel title={<><Megaphone className="w-4 h-4 text-primary" /> 公表の作業</>}>
-      <p className="text-sm text-muted-foreground mb-4">公表日に上から順に進めます（note の記事 URL を一覧の newsLink に入れるため、note が先）。終わったら下の「情報公開タブ」にチェックを入れてください。</p>
+    <Panel section="publish" title={<><Megaphone className="w-4 h-4 text-primary" /> 公表の作業</>}>
+      <p className="text-sm text-muted-foreground mb-4">公表日に上から順に進めます（ホームページの一覧に note 記事の URL を載せるため、note が先です）。終わったら「公開のチェック」にチェックを入れてください。</p>
       <div className="space-y-5">
         <NoteStep p={p} />
         <PartnerListStep p={p} official={official} fields={fields} initialId={initialId} hasApplication={!!application} />
         <GitHubStep p={p} fields={fields} initialId={initialId} />
-        <Step n={4} title="HP ニュース・X・Instagram・Discord">
-          <p className="text-sm text-muted-foreground mb-2">広報ツールから出します。文面は「締結の確認・投稿文」の下書き（先方の承認後のもの）を使います。</p>
+        <Step n={4} title="HP のニュースと X・Instagram・Discord で知らせる">
+          <p className="text-sm text-muted-foreground mb-2 leading-relaxed">広報ツールから出します。文章は、先方が承認したドキュメントを「締結の確認・投稿文」で読み込み、項目ごとの「コピー」で使います。 <JumpTo to="announce">投稿文を開く</JumpTo></p>
           <Button asChild variant="outline" size="sm">
             <a href={LINKS.kouhou} target="_blank" rel="noopener noreferrer">
               広報ツールを開く <ExternalLink className="w-3.5 h-3.5" />
@@ -68,7 +69,7 @@ function NoteStep({ p }: { p: Partner }) {
   const [url, setUrl] = useState(saved)
   return (
     <Step n={1} title="note に記事を公開" aside={saved ? <Tag tone="sky">記録済み</Tag> : null}>
-      <p className="text-sm text-muted-foreground mb-2">note から公開し、公開した記事の URL を記録します（パートナー一覧の newsLink、FSIF の X の投稿文に入ります）。</p>
+      <p className="text-sm text-muted-foreground mb-2">note で記事を公開し、その URL を記録します。記録しておくと、ホームページの一覧と、このあと読み込む投稿文に URL が入ります。</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant="outline" size="sm">
           <a href={LINKS.note} target="_blank" rel="noopener noreferrer">
@@ -99,26 +100,26 @@ function PartnerListStep({ p, official, fields, initialId, hasApplication }: { p
   const [category, setCategory] = useState("")
   const [row, setRow] = useState<Record<PartnerListColumn, string> | null>(null)
   const idTaken = info?.entries.find((e) => e.id.toLowerCase() === id.trim().toLowerCase() && e.name !== official && e.name !== p.name)
-  const idError = !id.trim() ? "id を入れてください" : !ID_PATTERN.test(id.trim()) ? "半角英数字・-・_・. だけにしてください（ロゴのファイル名になります）" : idTaken ? `「${idTaken.name}」が使っています` : ""
+  const idError = !id.trim() ? "表示用IDを入れてください" : !ID_PATTERN.test(id.trim()) ? "半角英数字・-・_・. だけにしてください（ロゴのファイル名になります）" : idTaken ? `「${idTaken.name}」が使っています` : ""
   const chosen = category.split(/[,、，]/).map((c) => c.trim()).filter(Boolean)
 
   const toggleCategory = (c: string) => setCategory((chosen.includes(c) ? chosen.filter((x) => x !== c) : [...chosen, c]).join(","))
   const build = () => setRow(buildPartnerListRow(official, fields, { id: id.trim(), type, category: chosen.join(","), newsLink: String(p.progress["note記事"] || "") }))
   const add = () => {
     if (!row) return
-    if (!row.newsLink && !confirm("newsLink（note の記事 URL）が空です。このまま追加しますか？")) return
+    if (!row.newsLink && !confirm("note 記事の URL が空です。このまま追加しますか？")) return
     run({ action: "addPartnerListRow", name: p.name, row }).then(() => setRow(null)).catch(() => {})
   }
 
   if (!info?.configured) {
     return (
-      <Step n={2} title="FSIF・CB HP のパートナー一覧に追加">
+      <Step n={2} title="ホームページのパートナー一覧に追加（FSIF・CB）">
         <p className="text-sm text-muted-foreground">GAS のスクリプト プロパティ PARTNER_LIST_SHEET_ID（パートナー一覧のスプレッドシート）を設定すると、ここから1行追加できます。</p>
       </Step>
     )
   }
   return (
-    <Step n={2} title="FSIF・CB HP のパートナー一覧に追加" aside={listed ? <Tag tone="sky">掲載済み（{listed.id}）</Tag> : null}>
+    <Step n={2} title="ホームページのパートナー一覧に追加（FSIF・CB）" aside={listed ? <Tag tone="sky">掲載済み（{listed.id}）</Tag> : null}>
       {info.error && <p className="text-xs text-destructive mb-2">{info.error}</p>}
       {listed ? (
         <EditListedRow p={p} id={listed.id} sheet={info.sheet ?? ""} headers={info.headers} />
@@ -127,28 +128,28 @@ function PartnerListStep({ p, official, fields, initialId, hasApplication }: { p
           {!hasApplication && <p className="text-xs text-cream mb-2">パートナー申請の回答が見つからないため、団体名と下で入れた項目以外は空欄になります。</p>}
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm space-y-1">
-              <span className="block text-xs text-muted-foreground">id（ロゴは id.png）</span>
+              <span className="block text-xs text-muted-foreground">表示用ID（半角英数字。例：LYNCS）</span>
               <input className={cn(inputClass, "w-40")} value={id} onChange={(e) => setId(e.target.value)} placeholder="FSIF" />
             </label>
             <label className="text-sm space-y-1">
-              <span className="block text-xs text-muted-foreground">type</span>
-              <select className={cn(inputClass, "w-40")} value={type} onChange={(e) => setType(e.target.value)}>
+              <span className="block text-xs text-muted-foreground">種類</span>
+              <select className={cn(inputClass, "w-52")} value={type} onChange={(e) => setType(e.target.value)}>
                 {PARTNER_TYPES.map((t) => (
-                  <option key={t} value={t}>{t}</option>
+                  <option key={t} value={t}>{PARTNER_TYPE_LABELS[t]}</option>
                 ))}
               </select>
             </label>
             <label className="text-sm space-y-1 flex-1 min-w-48">
-              <span className="block text-xs text-muted-foreground">category（カンマ区切り。先方や担当者に確認して入れる）</span>
+              <span className="block text-xs text-muted-foreground">分野（例：天文,工学。先方や担当者に確認して入れる）</span>
               <input className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)} />
             </label>
             <Button size="sm" variant="outline" disabled={!!idError || chosen.length === 0} onClick={build}>
-              <Wand2 className="w-4 h-4" /> {row ? "作り直す" : "1行を作る"}
+              <Wand2 className="w-4 h-4" /> {row ? "作り直す" : "載せる内容を作る"}
             </Button>
           </div>
           {info.categories.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-2">
-              <span className="text-xs text-muted-foreground mr-1">これまでの category：</span>
+              <span className="text-xs text-muted-foreground mr-1">よく使う分野：</span>
               {info.categories.map((c) => (
                 <button
                   key={c}
@@ -162,14 +163,14 @@ function PartnerListStep({ p, official, fields, initialId, hasApplication }: { p
             </div>
           )}
           {idError && id && <p className="text-xs text-destructive mt-1">{idError}</p>}
-          {chosen.length === 0 && <p className="text-xs text-cream mt-1">category を入れると1行を作れます。</p>}
+          {chosen.length === 0 && <p className="text-xs text-cream mt-1">分野を入れると、載せる内容を作れます。</p>}
 
           {row && (
             <div className="mt-4 space-y-3">
               <dl className="grid gap-x-3 gap-y-2 sm:grid-cols-[10rem_minmax(0,1fr)] text-sm">
                 {PARTNER_LIST_COLUMNS.map((c) => (
                   <div key={c} className="contents">
-                    <dt className="text-xs text-muted-foreground sm:pt-2">{c}</dt>
+                    <dt className="text-xs text-muted-foreground sm:pt-2">{COLUMN_LABELS[c] ?? c}</dt>
                     <dd>
                       {LONG_COLUMNS.includes(c) ? (
                         <textarea
@@ -227,7 +228,7 @@ function EditListedRow({ p, id, sheet, headers }: { p: Partner; id: string; shee
   }
   const save = () => {
     if (!orig || !changed.length) return
-    if (changed.includes("id") && !ID_PATTERN.test((row.id ?? "").trim())) return alert("id は半角英数字・-・_・. だけにしてください（ロゴのファイル名になります）")
+    if (changed.includes("id") && !ID_PATTERN.test((row.id ?? "").trim())) return alert("表示用IDは半角英数字・-・_・. だけにしてください（ロゴのファイル名になります）")
     const values = Object.fromEntries(changed.map((c) => [c, c === "id" ? row[c].trim() : row[c]]))
     run({ action: "updatePartnerListRow", name: p.name, id, row: values })
       .then(() => setOrig(null))
@@ -237,7 +238,7 @@ function EditListedRow({ p, id, sheet, headers }: { p: Partner; id: string; shee
   if (!orig) {
     return (
       <div className="space-y-2">
-        <p className="text-sm text-muted-foreground">パートナー一覧（{sheet}）に id「{id}」で載っています。</p>
+        <p className="text-sm text-muted-foreground">パートナー一覧（{sheet}）に、表示用ID「{id}」で載っています。</p>
         <Button size="sm" variant="outline" disabled={loading} onClick={open}>
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Pencil className="w-4 h-4" />} 載っている内容を直す
         </Button>
@@ -247,11 +248,11 @@ function EditListedRow({ p, id, sheet, headers }: { p: Partner; id: string; shee
   }
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">パートナー一覧（{sheet}）の id「{id}」の行です。変えた欄だけスプレッドシートに書き込みます{changed.includes("id") ? "（id を変えたら、GitHub のロゴ id.png も作り直してください）" : ""}。</p>
+      <p className="text-sm text-muted-foreground">パートナー一覧（{sheet}）に載っている「{id}」の内容です。変えた欄だけ書き込みます{changed.includes("id") ? "（表示用IDを変えたら、下の「ホームページの画像を差し替える」でロゴも出し直してください）" : ""}。</p>
       <dl className="grid gap-x-3 gap-y-2 sm:grid-cols-[10rem_minmax(0,1fr)] text-sm">
         {columns.map((c) => (
           <div key={c} className="contents">
-            <dt className={cn("text-xs sm:pt-2", changed.includes(c) ? "text-primary font-bold" : "text-muted-foreground")}>{c}</dt>
+            <dt className={cn("text-xs sm:pt-2", changed.includes(c) ? "text-primary font-bold" : "text-muted-foreground")}>{COLUMN_LABELS[c] ?? c}</dt>
             <dd>
               {(LONG_COLUMNS as readonly string[]).includes(c) ? (
                 <textarea
@@ -309,19 +310,19 @@ function GitHubStep({ p, fields, initialId }: { p: Partner; fields: Record<strin
 
   if (targets.length === 0) {
     return (
-      <Step n={3} title="画像を GitHub に反映">
+      <Step n={3} title="ホームページの画像を差し替える">
         <p className="text-sm text-muted-foreground">GAS を 2.5.0 以降にすると、ここから CBP.png と HP 用ロゴをコミットできます。</p>
       </Step>
     )
   }
   return (
-    <Step n={3} title="画像を GitHub に反映">
+    <Step n={3} title="ホームページの画像を差し替える">
       <p className="text-sm text-muted-foreground mb-3">
-        CB パートナーページの告知画像（CBP.png）を締結画像①に差し替え、HP 用のロゴ（id.png）を FSIF HP・CB HP に置きます。ロゴは団体フォルダのもの（無ければ申請のロゴ画像URL）を PNG にして使います。main に直接コミットします。
+        CB パートナーページの告知画像を締結画像①に差し替え、団体のロゴを FSIF HP・CB HP に置きます。ロゴは団体フォルダのもの（無ければ申請のロゴ）を使います。押すとすぐ本番のホームページに反映されます。
       </p>
       <div className="flex flex-wrap items-end gap-3 mb-3">
         <label className="text-sm space-y-1">
-          <span className="block text-xs text-muted-foreground">id（パートナー一覧と同じ）</span>
+          <span className="block text-xs text-muted-foreground">表示用ID（パートナー一覧と同じ）</span>
           <input className={cn(inputClass, "w-40")} value={id} onChange={(e) => setId(e.target.value)} />
         </label>
       </div>
@@ -332,20 +333,20 @@ function GitHubStep({ p, fields, initialId }: { p: Partner; fields: Record<strin
           const reason = !t.ready
             ? "GitHub のトークンが未設定"
             : needsLogo
-              ? !idOk ? "id を入れる" : !folderUrl && logoUrls.length === 0 ? "先に団体フォルダにロゴを置く" : ""
+              ? !idOk ? "表示用IDを入れる" : !folderUrl && logoUrls.length === 0 ? "先に団体フォルダにロゴを置く" : ""
               : !announce ? "先に締結画像①を作る" : ""
           return (
             <li key={t.key} className="flex flex-wrap items-center gap-2 py-2 text-sm">
               <span className="font-medium">{t.label}</span>
               <a href={`https://github.com/${t.repo}/blob/main/${path}`} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground hover:text-primary break-all">
-                {t.repo}/{path}
+                差し替え先を見る
               </a>
               <span className="ml-auto flex items-center gap-2">
-                {done.get(t.key) && <Tag tone="sky">反映 {done.get(t.key)}</Tag>}
+                {done.get(t.key) && <Tag tone="sky">済み {done.get(t.key)}</Tag>}
                 {reason && <span className="text-xs text-muted-foreground">{reason}</span>}
                 <Button size="sm" variant="outline" disabled={saving || !!reason} onClick={() => exec(t.key, { action: "pushToGitHub", name: p.name, target: t.key, id: id.trim(), logoUrls })}>
                   {busy === t.key ? <Loader2 className="w-4 h-4 animate-spin" /> : <Github className="w-4 h-4" />}
-                  {done.get(t.key) ? "もう一度反映" : "反映"}
+                  {done.get(t.key) ? "もう一度差し替える" : "差し替える"}
                 </Button>
               </span>
             </li>
