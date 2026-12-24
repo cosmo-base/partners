@@ -11,6 +11,14 @@ export type PartnerListColumn = (typeof PARTNER_LIST_COLUMNS)[number]
 
 export const PARTNER_TYPES = ["organization", "company"] as const
 
+/** 画面に出す名前（スプレッドシートの見出しは英語のまま） */
+export const PARTNER_TYPE_LABELS: Record<string, string> = { organization: "団体（organization）", company: "企業（company）" }
+export const COLUMN_LABELS: Record<string, string> = {
+  id: "表示用ID", name: "団体名", furigana: "ふりがな", type: "種類", logo: "ロゴの場所", description: "紹介文（短い）", detailedDescription: "紹介文（長い）",
+  website: "公式サイト", twitter: "X", instagram: "Instagram", facebook: "Facebook", note: "note", otherLink1: "その他のリンク1", otherLink2: "その他のリンク2", otherLink3: "その他のリンク3",
+  email: "メール", category: "分野", established: "設立", activities: "活動内容", achievements: "主な実績", newsLink: "note 記事の URL",
+}
+
 /** 長い文章の欄（画面で複数行にする） */
 export const LONG_COLUMNS: PartnerListColumn[] = ["description", "detailedDescription", "activities", "achievements"]
 

@@ -5,8 +5,28 @@ import { createPortal } from "react-dom"
 import { Check, ChevronDown, Copy } from "lucide-react"
 import { STAGES, type StageKey } from "@/lib/admin/model"
 import { cn } from "@/lib/utils"
+import { useSections, type SectionId } from "./sections"
 
-export function Panel({ title, aside, children, className }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
+/** section を付けると、見出しを押して開け閉めできる（書きかけを残すため、閉じても中身は消さずに隠す） */
+export function Panel({ title, aside, children, className, section }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string; section?: SectionId }) {
+  const sections = useSections()
+  if (section && sections) {
+    const open = sections.isOpen(section)
+    return (
+      <section id={`section-${section}`} className={cn("glass-card rounded-xl scroll-mt-20", className)}>
+        <div className="flex items-center gap-3 pr-5">
+          <h2 className="flex-1 min-w-0 font-bold">
+            <button type="button" aria-expanded={open} onClick={() => sections.toggle(section)} className="w-full flex items-center gap-2 text-left px-5 py-4 hover:text-primary">
+              <ChevronDown className={cn("w-4 h-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+              {title}
+            </button>
+          </h2>
+          {aside}
+        </div>
+        <div hidden={!open} className="px-5 pb-5">{children}</div>
+      </section>
+    )
+  }
   return (
     <section className={cn("glass-card rounded-xl p-5", className)}>
       {(title || aside) && (

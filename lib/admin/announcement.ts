@@ -86,6 +86,9 @@ export type AnnounceInput = {
   tone?: AnnounceTone
 }
 
+/** note の URL がまだ無いときに入れておく文字 */
+export const NOTE_PLACEHOLDER = "（note のリンク）"
+
 export type AnnounceSection = { id: string; heading: string; text: string; /** X の投稿など、文字数を気にするもの */ limit?: number }
 
 /** 見出しの表記ゆれ（申請と修正フォームで違う）を吸収して値を取る */
@@ -238,7 +241,7 @@ ${hashtags()}`),
 FSIF が運営する宇宙コミュニティ「Cosmo Base」は、「${withHandle(xHandle)}」様とパートナーシップを締結いたしました✨
 
 詳細はこちら
-${noteUrl?.trim() || "（note のリンク）"}`),
+${noteUrl?.trim() || NOTE_PLACEHOLDER}`),
     },
     {
       id: "fsif_instagram",
@@ -264,6 +267,14 @@ ${hashtags("#FSIF")}`),
 パートナー締結紹介画像②：Instagram の投稿で使用する。`),
     },
   ]
+}
+
+/** 下書きの見出し（確認文書を読み取るときの区切り） */
+export const ANNOUNCE_HEADINGS = buildAnnouncement({ name: "", fields: {}, signDate: "", publishDate: "", discordInvite: "" }).map((s) => s.heading)
+
+/** 確認文書から読み取った文章を下書きにする。note の URL が記録済みなら、空けてあったところに入れる */
+export function sectionsFromDoc(blocks: { heading: string; text: string }[], noteUrl: string): AnnounceSection[] {
+  return blocks.map((b, i) => ({ id: `doc-${i}`, heading: b.heading, text: noteUrl.trim() ? b.text.replaceAll(NOTE_PLACEHOLDER, noteUrl.trim()) : b.text }))
 }
 
 /** X の文字数（全角を1、半角を0.5、URL は11.5として数える） */

@@ -32,6 +32,7 @@ export function PartnerForms({ p }: { p: Partner }) {
   if (!data?.forms || !configured) return null
   return (
     <Panel
+      section="forms"
       title={<><Inbox className="w-4 h-4 text-primary" /> フォームの回答</>}
       aside={<span className="text-xs text-muted-foreground">{list.length}件</span>}
     >

@@ -82,6 +82,8 @@ export type AdminAction =
   | { action: "addNote"; name: string; detail: string; kind?: string }
   /** 「パートナー締結に関する確認」を Google ドキュメントにする（GAS v2.3 以降） → { url } */
   | { action: "createConfirmDoc"; name: string; title: string; blocks: { heading: string; text: string }[] }
+  /** /admin で直した文章を確認文書に書き戻す（GAS v3.8 以降） → readConfirmDoc と同じ形 */
+  | { action: "updateConfirmDoc"; name: string; headings: string[]; changes: { index: number; heading: string; before: string; text: string }[] }
   /** 団体の Drive フォルダを用意し、申請のロゴをダウンロードして保存する → { url, logos, logoErrors } */
   | { action: "ensurePartnerFolder"; name: string; logoUrls?: string[] }
   /** 締結告知画像①②を雛形から作る（GAS v2.4 以降） → { folderUrl, images: [{ label, slidesUrl, imageUrl }] } */
@@ -112,6 +114,11 @@ export async function fetchPartnerLogs(name: string): Promise<LogEntry[] | null>
 /** パートナー一覧の掲載済みの行を読む（GAS v3.1 以降） */
 export async function fetchPartnerListRow(id: string): Promise<Record<string, string>> {
   return (await call<{ id: string; row: Record<string, string> }>({ action: "getPartnerListRow", id })).row
+}
+
+/** 確認文書（Google ドキュメント）の文章を見出しごとに読む（GAS v3.7 以降。ドキュメントは変えない） */
+export function fetchConfirmDoc(name: string, headings: string[]) {
+  return call<{ url: string; title: string; blocks: { heading: string; text: string }[] }>({ action: "readConfirmDoc", name, headings })
 }
 
 /** 保存後の一覧も一緒に返してもらう（GAS v2.6 以降。古い GAS なら listed が無く、結果だけが返る） */
