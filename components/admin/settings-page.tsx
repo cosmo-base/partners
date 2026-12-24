@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Loader2, Plus, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
 import { Panel, inputClass } from "./ui"
+import { useEdits } from "./use-edits"
 
 /** Discord 招待リンクの在庫（LaBot でまとめて作ったリンクを貼り付けて足す） */
 function InviteStock() {
@@ -59,16 +60,11 @@ function InviteStock() {
 export function SettingsPage() {
   const { data, run, saving } = useAdmin()
   const settings = data?.settings
-  const [values, setValues] = useState<Record<string, string>>({})
-  // 読み込み直したら（保存後も）シートの値に合わせる
-  useEffect(() => {
-    if (settings) setValues(Object.fromEntries(settings.map((s) => [s.key, s.value])))
-  }, [settings])
-
-  const changed = (settings ?? []).filter((s) => (values[s.key] ?? "") !== s.value)
+  const { values, changed: edited, set, reset, saved } = useEdits(Object.fromEntries((settings ?? []).map((s) => [s.key, s.value])))
+  const changed = (settings ?? []).filter((s) => s.key in edited)
   const save = () => {
     if (!changed.length) return
-    run({ action: "setSettings", values: Object.fromEntries(changed.map((s) => [s.key, values[s.key] ?? ""])) }).catch(() => {})
+    run({ action: "setSettings", values: edited }).then(() => saved(edited)).catch(() => {})
   }
 
   return (
@@ -98,7 +94,7 @@ export function SettingsPage() {
                   className={cn(inputClass, "h-auto min-h-20 py-2 leading-relaxed resize-y")}
                   rows={Math.min(16, Math.max(3, (values[s.key] ?? "").split("\n").length + 1))}
                   value={values[s.key] ?? ""}
-                  onChange={(e) => setValues((v) => ({ ...v, [s.key]: e.target.value }))}
+                  onChange={(e) => set(s.key, e.target.value)}
                 />
               </label>
             ))}
@@ -108,7 +104,7 @@ export function SettingsPage() {
                 保存
               </Button>
               {changed.length > 0 && (
-                <Button variant="ghost" size="sm" disabled={saving} onClick={() => setValues(Object.fromEntries(settings.map((s) => [s.key, s.value])))}>
+                <Button variant="ghost" size="sm" disabled={saving} onClick={reset}>
                   元に戻す
                 </Button>
               )}

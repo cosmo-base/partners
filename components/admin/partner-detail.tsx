@@ -14,6 +14,7 @@ import { additionalInfoMail, approvalMail, rejectionMail, reminderMail, type Mai
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
 import { PublishTools } from "./publish-panel"
+import { useEdits } from "./use-edits"
 import { AnnouncementPanel } from "./announcement-panel"
 import { PartnerForms, useFormResponses } from "./form-responses"
 import { CheckRow, CopyButton, Panel, StageBadge, StatusSelect, Tag, inputClass } from "./ui"
@@ -783,16 +784,11 @@ const DATE_FIELDS = ["申請日", "受付完了日", "審査日", "締結日", "
 
 function ProgressEditor({ p }: { p: Partner }) {
   const { run, saving } = useAdmin()
-  const initial = () => ({
+  const { values: form, changed, dirty, set, reset, saved } = useEdits({
     ...Object.fromEntries(DATE_FIELDS.map((f) => [f, f === "申請日" ? p.appliedAt : f === "締結日" ? p.signDate : f === "公表予定日" ? p.plannedPublish : String(p.progress[f as keyof typeof p.progress] || "")])),
     審査結果: p.reviewResult,
     メモ: String(p.progress.メモ || ""),
   })
-  const [form, setForm] = useState<Record<string, string>>(initial)
-  useEffect(() => setForm(initial()), [p]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const changed = Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== (initial() as Record<string, string>)[k]))
-  const dirty = Object.keys(changed).length > 0
 
   return (
     <Panel title="日付・進捗の記録" aside={<span className="text-xs text-muted-foreground">admin_進捗タブ</span>}>
@@ -800,18 +796,18 @@ function ProgressEditor({ p }: { p: Partner }) {
         className="space-y-2"
         onSubmit={(e) => {
           e.preventDefault()
-          run({ action: "setProgress", name: p.name, fields: changed, label: "日付・進捗を編集" }).catch(() => {})
+          run({ action: "setProgress", name: p.name, fields: changed, label: "日付・進捗を編集" }).then(() => saved(changed)).catch(() => {})
         }}
       >
         {DATE_FIELDS.map((f) => (
           <label key={f} className="flex items-center justify-between gap-3 text-sm">
             <span className="text-muted-foreground shrink-0">{f}</span>
-            <input type="date" className={cn(inputClass, "w-44")} value={form[f] ?? ""} onChange={(e) => setForm({ ...form, [f]: e.target.value })} />
+            <input type="date" className={cn(inputClass, "w-44")} value={form[f] ?? ""} onChange={(e) => set(f, e.target.value)} />
           </label>
         ))}
         <label className="flex items-center justify-between gap-3 text-sm">
           <span className="text-muted-foreground">審査結果</span>
-          <select className={cn(inputClass, "w-44")} value={form.審査結果} onChange={(e) => setForm({ ...form, 審査結果: e.target.value })}>
+          <select className={cn(inputClass, "w-44")} value={form.審査結果} onChange={(e) => set("審査結果", e.target.value)}>
             <option value="">未判定</option>
             {REVIEW_RESULTS.map((r) => (
               <option key={r}>{r}</option>
@@ -820,7 +816,7 @@ function ProgressEditor({ p }: { p: Partner }) {
         </label>
         <label className="block text-sm space-y-1">
           <span className="text-muted-foreground">メモ</span>
-          <textarea className={cn(inputClass, "h-20 py-2")} value={form.メモ} onChange={(e) => setForm({ ...form, メモ: e.target.value })} />
+          <textarea className={cn(inputClass, "h-20 py-2")} value={form.メモ} onChange={(e) => set("メモ", e.target.value)} />
         </label>
         <p className="text-xs text-muted-foreground">
           締結日は営業リスト・情報公開タブの「締結日」に、公表予定日は「公開日」にそろえて書きます。延期回数：{p.postponeCount}回
@@ -828,7 +824,7 @@ function ProgressEditor({ p }: { p: Partner }) {
         </p>
         <div className="flex justify-end gap-2">
           {dirty && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setForm(initial())}>
+            <Button type="button" variant="ghost" size="sm" onClick={reset}>
               元に戻す
             </Button>
           )}
@@ -852,12 +848,8 @@ function SalesFields({ p }: { p: Partner }) {
   const all = (data?.salesColumns ?? []).filter((c) => !["数", "No", "No.", "番号"].includes(c.key))
   const columns = all.filter((c) => !c.readonly)
   const text = (k: string) => (raw[k] === false || raw[k] == null ? "" : String(raw[k]))
-  const initial = () => Object.fromEntries(columns.map((c) => [c.key, c.date ? text(c.key).slice(0, 10) : text(c.key)]))
-  const [form, setForm] = useState<Record<string, string>>(initial)
-  const key = JSON.stringify(initial())
-  // 保存や読み直しでシートの値が変わったら入力欄もそろえる
-  useEffect(() => setForm(JSON.parse(key)), [key])
-  const changed = columns.filter((c) => (form[c.key] ?? "") !== (JSON.parse(key)[c.key] ?? ""))
+  const { values: form, changed: edited, set, reset, saved } = useEdits(Object.fromEntries(columns.map((c) => [c.key, c.date ? text(c.key).slice(0, 10) : text(c.key)])))
+  const changed = columns.filter((c) => c.key in edited)
   // GAS が列を返さない（古い）ときは、これまでどおり記録をすべて出す
   const others: [string, string | boolean][] = all.length
     ? all.filter((c) => c.readonly && text(c.key)).map((c) => [c.key, text(c.key)])
@@ -879,7 +871,8 @@ function SalesFields({ p }: { p: Partner }) {
         onSubmit={(e) => {
           e.preventDefault()
           if (!changed.length) return
-          run({ action: "setSalesFields", name: p.name, fields: Object.fromEntries(changed.map((c) => [c.key, form[c.key] ?? ""])) }).catch(() => {})
+          const fields = Object.fromEntries(changed.map((c) => [c.key, form[c.key] ?? ""]))
+          run({ action: "setSalesFields", name: p.name, fields }).then(() => saved(fields)).catch(() => {})
         }}
       >
         {columns.map((c) => (
@@ -892,7 +885,7 @@ function SalesFields({ p }: { p: Partner }) {
                 options={data?.statusOptions ?? []}
                 notes={data?.statusNotes}
                 allowEmpty
-                onChange={(v) => setForm({ ...form, [c.key]: v })}
+                onChange={(v) => set(c.key, v)}
               />
             ) : (
               <input
@@ -900,7 +893,7 @@ function SalesFields({ p }: { p: Partner }) {
                 aria-label={c.key}
                 className={inputClass}
                 value={form[c.key] ?? ""}
-                onChange={(e) => setForm({ ...form, [c.key]: e.target.value })}
+                onChange={(e) => set(c.key, e.target.value)}
               />
             )}
           </div>
@@ -913,7 +906,7 @@ function SalesFields({ p }: { p: Partner }) {
         )}
         <div className="flex justify-end gap-2 pt-1">
           {changed.length > 0 && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setForm(JSON.parse(key))}>
+            <Button type="button" variant="ghost" size="sm" onClick={reset}>
               元に戻す
             </Button>
           )}
