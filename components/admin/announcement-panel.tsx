@@ -1,9 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronDown, ExternalLink, FileText, FolderOpen, ImageIcon, Loader2, RotateCcw, Wand2 } from "lucide-react"
+import { ChevronDown, Download, ExternalLink, FileText, FolderOpen, ImageIcon, Loader2, RotateCcw, Wand2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { ANNOUNCE_TONES, buildAnnouncement, inviteCode, xLength, type AnnounceSection, type AnnounceTone } from "@/lib/admin/announcement"
+import { ANNOUNCE_HEADINGS, ANNOUNCE_TONES, NOTE_PLACEHOLDER, buildAnnouncement, inviteCode, sectionsFromDoc, xLength, type AnnounceSection, type AnnounceTone } from "@/lib/admin/announcement"
+import { fetchConfirmDoc } from "@/lib/admin/api"
 import { formatShort, type Partner } from "@/lib/admin/model"
 import { cn } from "@/lib/utils"
 import { useAdmin } from "./admin-provider"
@@ -12,7 +13,7 @@ import { CopyButton, Panel, inputClass } from "./ui"
 
 /** 団体の詳細：パートナー申請の回答から「パートナー締結に関する確認」と投稿文の下書きを作る */
 export function AnnouncementPanel({ p }: { p: Partner }) {
-  const { run, saving, data, partners } = useAdmin()
+  const { run, saving, data, partners, setNotice } = useAdmin()
   const { byPartner } = useFormResponses()
   const applications = (byPartner.get(p.name) ?? []).filter((r) => r.form === "join")
   const [pick, setPick] = useState(0)
@@ -28,6 +29,9 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
   const [sections, setSections] = useState<AnnounceSection[] | null>(null)
   const [docUrl, setDocUrl] = useState("")
   const savedDoc = String(p.progress["確認文書"] || "")
+  // 確認文書から取り込んだ下書きか（正本はドキュメント。ここからは作り直さない）
+  const [fromDoc, setFromDoc] = useState(false)
+  const [importing, setImporting] = useState(false)
   // 用意した直後は結果の URL を使う（一覧の読み直しを待たずにボタンを切り替える）
   const [madeFolder, setMadeFolder] = useState("")
   const folderUrl = String(p.progress["団体フォルダ"] || "") || madeFolder
@@ -71,12 +75,30 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
     if (inviteTakenBy && !confirm(`この招待リンクは「${inviteTakenBy}」で使っています。団体ごとに別のリンクを作ってください。\nこのまま下書きを作りますか？`)) return
     if (sections && !confirm("いまの下書き（直した内容を含む）を作り直しますか？")) return
     setSections(buildAnnouncement({ name: application?.name || p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite, noteUrl: String(p.progress["note記事"] || ""), text: data?.announceText, tone }))
+    setFromDoc(false)
     setDocUrl("")
     // 招待リンクは団体ごとに違うので、入れたら次回のために保存しておく
     if (invite.trim() && invite.trim() !== savedInvite && !inviteTakenBy) {
       run({ action: "setProgress", name: p.name, fields: { Discord招待リンク: invite.trim() }, label: "Discord招待リンクを記録" }).catch(() => {})
     }
   }
+
+  /** 確認文書（先方の修正を入れたもの）の文章を読み取って、下の欄に出す */
+  const importDoc = async () => {
+    if (sections && !confirm("いま下に出ている文章を、ドキュメントの文章に置き換えますか？")) return
+    setImporting(true)
+    try {
+      const { blocks } = await fetchConfirmDoc(p.name, ANNOUNCE_HEADINGS)
+      if (!blocks.length) throw new Error("文章が見つかりません")
+      setSections(sectionsFromDoc(blocks, String(p.progress["note記事"] || "")))
+      setFromDoc(true)
+    } catch (e) {
+      setNotice({ kind: "error", text: `ドキュメントを取り込めませんでした：${e instanceof Error ? e.message : String(e)}` })
+    } finally {
+      setImporting(false)
+    }
+  }
+  const missingHeadings = fromDoc && sections ? ANNOUNCE_HEADINGS.filter((h) => !sections.some((s) => s.heading.replace(/\s/g, "") === h.replace(/\s/g, ""))) : []
 
   const createDoc = async () => {
     if (!sections) return
@@ -189,7 +211,18 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
           {sections ? <RotateCcw className="w-4 h-4" /> : <Wand2 className="w-4 h-4" />}
           {sections ? "作り直す" : "下書きを作る"}
         </Button>
+        {(docUrl || savedDoc) && (
+          <Button variant="outline" onClick={importDoc} disabled={importing || saving}>
+            {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            ドキュメントから取り込む
+          </Button>
+        )}
       </div>
+      {(docUrl || savedDoc) && (
+        <p className="text-xs text-muted-foreground mt-2">
+          先方の修正はドキュメントに入れ、「ドキュメントから取り込む」で投稿文をコピーしてください（ドキュメントの見出しは消さずに残してください）。
+        </p>
+      )}
       {!application && (
         <p className="text-xs text-cream mt-2">この団体のパートナー申請の回答が見つからないため、団体名以外は空欄で作ります。</p>
       )}
@@ -199,6 +232,13 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
 
       {sections && (
         <div className="mt-5 space-y-4">
+          {fromDoc && (
+            <div className="text-xs space-y-1">
+              <p className="text-primary">ドキュメントから取り込んだ文章です。ここで直してもドキュメントは変わりません。</p>
+              {missingHeadings.length > 0 && <p className="text-cream">ドキュメントに次の見出しがありません（前の項目に混ざっていないか確かめてください）：{missingHeadings.join("、")}</p>}
+              {sections.some((s) => s.text.includes(NOTE_PLACEHOLDER)) && <p className="text-cream">「{NOTE_PLACEHOLDER}」が残っています。下の「公表の作業」で note の URL を記録してから取り込み直すと、URL が入ります。</p>}
+            </div>
+          )}
           {sections.map((s, i) => (
             <SectionEditor
               key={s.id}
@@ -207,10 +247,12 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
             />
           ))}
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Button onClick={createDoc} disabled={saving}>
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-              Google ドキュメントを作成
-            </Button>
+            {!fromDoc && (
+              <Button onClick={createDoc} disabled={saving}>
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                Google ドキュメントを作成
+              </Button>
+            )}
             <CopyButton text={sections.map((s) => `${s.heading}\n${s.text}`).join("\n\n\n")} label="すべてコピー" />
             {docUrl && (
               <a href={docUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline inline-flex items-center gap-1">
@@ -218,9 +260,11 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
               </a>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">
-            ドキュメントは団体フォルダに作ります。締結画像を先に作っておくと、ドキュメントの最後に画像①②が入ります。
-          </p>
+          {!fromDoc && (
+            <p className="text-xs text-muted-foreground">
+              ドキュメントは団体フォルダに作ります。締結画像を先に作っておくと、ドキュメントの最後に画像①②が入ります。
+            </p>
+          )}
         </div>
       )}
     </Panel>

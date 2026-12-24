@@ -114,6 +114,11 @@ export async function fetchPartnerListRow(id: string): Promise<Record<string, st
   return (await call<{ id: string; row: Record<string, string> }>({ action: "getPartnerListRow", id })).row
 }
 
+/** 確認文書（Google ドキュメント）の文章を見出しごとに読む（GAS v3.7 以降。ドキュメントは変えない） */
+export function fetchConfirmDoc(name: string, headings: string[]) {
+  return call<{ url: string; title: string; blocks: { heading: string; text: string }[] }>({ action: "readConfirmDoc", name, headings })
+}
+
 /** 保存後の一覧も一緒に返してもらう（GAS v2.6 以降。古い GAS なら listed が無く、結果だけが返る） */
 export type WithList = { listed: true; result: unknown; list: AdminData }
 
