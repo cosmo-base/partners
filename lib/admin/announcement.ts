@@ -84,10 +84,26 @@ export type AnnounceInput = {
   text?: AnnounceText
   /** あいさつの種類（無ければ丁寧） */
   tone?: AnnounceTone
+  /** CB HP のニュースの URL（Discord の投稿に入れる） */
+  newsUrl?: string
 }
 
 /** note の URL がまだ無いときに入れておく文字 */
 export const NOTE_PLACEHOLDER = "（note のリンク）"
+
+/** CB HP のニュースの URL が分からないときに入れておく文字 */
+export const NEWS_PLACEHOLDER = "（CB HP のニュースのリンク）"
+export const DISCORD_HEADING = "Discord投稿(Cosmo Base)"
+
+/**
+ * CB HP のニュースの URL の予想。公開済みのものは団体名の英字を小文字にした形が多い（LYNCS → /news/lyncs、KIT-AURORA → /news/kitaurora）。
+ * 決めるのは広報ツール側なので、画面で直せるようにする。英字が無ければ空
+ */
+export function guessNewsUrl(name: string, listedId = "") {
+  const words = (listedId || name).normalize("NFKC").match(/[A-Za-z][A-Za-z0-9 _.-]*/g) ?? []
+  const slug = words.sort((a, b) => b.length - a.length)[0]?.toLowerCase().replace(/[^a-z0-9]/g, "") ?? ""
+  return slug ? `https://cosmobase.fsif.jp/news/${slug}` : ""
+}
 
 export type AnnounceSection = { id: string; heading: string; text: string; /** X の投稿など、文字数を気にするもの */ limit?: number }
 
@@ -124,7 +140,7 @@ function tidy(text: string) {
   return text.replace(/\n{3,}/g, "\n\n").trim()
 }
 
-export function buildAnnouncement({ name, fields, signDate, publishDate, discordInvite, noteUrl, text = MISSING_TEXT, tone = "formal" }: AnnounceInput): AnnounceSection[] {
+export function buildAnnouncement({ name, fields, signDate, publishDate, discordInvite, noteUrl, text = MISSING_TEXT, tone = "formal", newsUrl }: AnnounceInput): AnnounceSection[] {
   const short = shortName(name)
   const tag = `#${short.normalize("NFKC").replace(/[\s・()（）「」]/g, "")}`
   const furigana = pick(fields, "ふりがな")
@@ -174,6 +190,11 @@ ${text.cbProfile}`)
 
   const inviteNote = (isCompany(fields) ? text.inviteCompany || INVITE_DEFAULT.inviteCompany : text.inviteStudent || INVITE_DEFAULT.inviteStudent).trim()
 
+  // 紹介文が「〇〇は、」で始まるときは「〇〇様は、」にする
+  const honorific = (intro: string) => {
+    const self = [name, short].find((n) => n && intro.startsWith(`${n}は`))
+    return self ? `${self}様${intro.slice(self.length)}` : intro
+  }
   const withHandle = (handle: string) => (handle && handle.startsWith("@") ? `${name}（${handle}）` : name)
 
   return [
@@ -231,6 +252,19 @@ ${hashtags()}`),
       id: "cb_note",
       heading: "note及びHP投稿文(Cosmo Base アカウント)",
       text: article(`Cosmo Base はこのたび、「${name}」様とパートナーシップを締結したことをお知らせいたします。`),
+    },
+    {
+      id: "cb_discord",
+      heading: DISCORD_HEADING,
+      text: tidy(`皆さんこんにちは！
+Cosmo Base運営です🚀
+
+Cosmo Baseに新たに${name}様とパートナーシップを締結いたしました🌏
+
+${honorific(intro250)}
+
+詳細はこちらをご確認ください。
+${newsUrl?.trim() || NEWS_PLACEHOLDER}`),
     },
     {
       id: "fsif_x",

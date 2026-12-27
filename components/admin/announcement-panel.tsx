@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react"
 import { Check, ChevronDown, Download, ExternalLink, FileDown, FileText, FolderOpen, ImageIcon, Loader2, RotateCcw, Save, Wand2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { ANNOUNCE_HEADINGS, ANNOUNCE_TONES, NOTE_PLACEHOLDER, buildAnnouncement, inviteCode, sectionsFromDoc, xLength, type AnnounceSection, type AnnounceTone } from "@/lib/admin/announcement"
+import { ANNOUNCE_HEADINGS, ANNOUNCE_TONES, DISCORD_HEADING, NOTE_PLACEHOLDER, buildAnnouncement, guessNewsUrl, inviteCode, sectionsFromDoc, xLength, type AnnounceSection, type AnnounceTone } from "@/lib/admin/announcement"
 import { fetchConfirmDoc } from "@/lib/admin/api"
 import { formatShort, type Partner } from "@/lib/admin/model"
 import { cn } from "@/lib/utils"
@@ -49,6 +49,11 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
   ]
   const [busy, setBusy] = useState<"" | "folder" | "①" | "②">("")
   const application = applications[pick]
+  const official = application?.name || p.name
+  // CB HP のニュースの URL（Discord の投稿に入れる）。直すまでは予想を入れておく
+  const [newsUrlEdit, setNewsUrl] = useState<string | null>(null)
+  const newsUrl = newsUrlEdit ?? guessNewsUrl(official, data?.partnerList?.entries.find((e) => e.name === official || e.name === p.name)?.id)
+  const [discord, setDiscord] = useState<AnnounceSection | null>(null)
   const logoUrls = (application?.fields["ロゴ画像URL"] ?? "").split(/\s+/).filter((u) => /^https?:\/\//.test(u))
 
   /** フォルダ・画像を作る。できたもののリンクは再読み込み後の admin_進捗 から出す */
@@ -79,10 +84,14 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
     }
   }
 
+  const draft = () =>
+    buildAnnouncement({ name: application?.name || p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite, noteUrl: String(p.progress["note記事"] || ""), text: data?.announceText, tone, newsUrl })
+
   const build = () => {
     if (inviteTakenBy && !confirm(`この招待リンクは「${inviteTakenBy}」で使っています。団体ごとに別のリンクを作ってください。\nこのまま下書きを作りますか？`)) return
     if (sections && !confirm("いまの下書き（直した内容を含む）を作り直しますか？")) return
-    setSections(buildAnnouncement({ name: application?.name || p.name, fields: application?.fields ?? {}, signDate, publishDate, discordInvite: invite, noteUrl: String(p.progress["note記事"] || ""), text: data?.announceText, tone }))
+    setSections(draft())
+    setDiscord(null)
     setLoaded(null)
     setDocUrl("")
     // 招待リンクは団体ごとに違うので、入れたら次回のために保存しておく
@@ -92,6 +101,8 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
   }
 
   const showDoc = (blocks: DocBlock[]) => {
+    // Discord の投稿文が入っていないドキュメント（項目を足す前に作ったもの）では、申請の回答から作ってコピー用に出す
+    setDiscord((now) => (blocks.some((b) => sameHeading(b.heading, DISCORD_HEADING)) ? null : (now ?? draft().find((s) => s.heading === DISCORD_HEADING) ?? null)))
     const shown = sectionsFromDoc(blocks, String(p.progress["note記事"] || ""))
     setLoaded({ raw: blocks, shown })
     setSections(shown)
@@ -126,7 +137,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
       // 通知に出る（直した文章は画面に残す）
     }
   }
-  const missingHeadings = loaded ? ANNOUNCE_HEADINGS.filter((h) => !loaded.raw.some((s) => s.heading.replace(/\s/g, "") === h.replace(/\s/g, ""))) : []
+  const missingHeadings = loaded ? ANNOUNCE_HEADINGS.filter((h) => h !== DISCORD_HEADING && !loaded.raw.some((s) => sameHeading(s.heading, h))) : []
 
   const createDoc = async () => {
     if (!sections) return
@@ -196,6 +207,10 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
             </span>
           )}
           {inviteTakenBy && <span className="block text-xs text-destructive">「{inviteTakenBy}」と同じリンクです。団体ごとに別のリンクを作ってください。</span>}
+        </label>
+        <label className="text-sm space-y-1 w-full">
+          <span className="block text-xs text-muted-foreground">CB HP のニュースの URL（Discord の投稿に入ります。団体名からの予想なので、違うときは直してください）</span>
+          <input className={inputClass} placeholder="https://cosmobase.fsif.jp/news/…" value={newsUrl} onChange={(e) => setNewsUrl(e.target.value)} />
         </label>
         <Button onClick={build}>
           {sections && !loaded ? <RotateCcw className="w-4 h-4" /> : <Wand2 className="w-4 h-4" />}
@@ -298,6 +313,12 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
                   onChange={(text) => setSections((list) => list && list.map((x, j) => (j === i ? { ...x, text } : x)))}
                 />
               ))}
+              {loaded && discord && (
+                <div className="space-y-1">
+                  <SectionEditor section={discord} changed={false} onChange={(text) => setDiscord({ ...discord, text })} />
+                  <p className="text-xs text-cream">この項目はドキュメントに入っていないので、申請の回答から作りました。コピー用で、ここで直しても保存されません。リンクが合っているか確かめてください。</p>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 {loaded ? (
                   <Button onClick={saveDoc} disabled={saving || importing || !changes.length}>
@@ -310,7 +331,7 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
                     Google ドキュメントを作成
                   </Button>
                 )}
-                <CopyButton text={sections.map((s) => `${s.heading}\n${s.text}`).join("\n\n\n")} label="すべてコピー" />
+                <CopyButton text={[...sections, ...(loaded && discord ? [discord] : [])].map((s) => `${s.heading}\n${s.text}`).join("\n\n\n")} label="すべてコピー" />
               </div>
               {!loaded && images.some((i) => !i.url) && <p className="text-xs text-muted-foreground">先に締結画像を作っておくと、ドキュメントの最後に画像①②が入ります。</p>}
             </div>
@@ -339,6 +360,8 @@ export function AnnouncementPanel({ p }: { p: Partner }) {
     </Panel>
   )
 }
+
+const sameHeading = (a: string, b: string) => a.replace(/\s/g, "") === b.replace(/\s/g, "")
 
 type DocBlock = { heading: string; text: string }
 
