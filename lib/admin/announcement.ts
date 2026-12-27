@@ -259,7 +259,7 @@ ${hashtags()}`),
       text: tidy(`皆さんこんにちは！
 Cosmo Base運営です🚀
 
-Cosmo Baseに新たに${name}様とパートナーシップを締結いたしました🌏
+Cosmo Baseは新たに${name}様とパートナーシップを締結いたしました🌏
 
 ${honorific(intro250)}
 
